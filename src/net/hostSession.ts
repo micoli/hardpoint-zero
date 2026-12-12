@@ -111,6 +111,10 @@ export class HostSession implements Session {
   }
 
   private actAs(id: string, action: Action): void {
+    if (action?.kind === 'buy') {
+      this.world.buy(id, action.item)
+      return
+    }
     if (action?.kind !== 'rename') return
     const name = cleanName(action.name)
     if (!name) return

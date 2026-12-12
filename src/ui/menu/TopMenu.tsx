@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../../i18n/language'
 import { inviteUrl } from '../common/invite'
-import { KeybindingsDialog } from '../keys/KeybindingsDialog'
 import { SettingsDialog } from '../settings/SettingsDialog'
 import { InviteButton } from './InviteButton'
 import { InviteDialog } from './InviteDialog'
@@ -9,7 +8,7 @@ import { MuteButton } from './MuteButton'
 import { RejoinDialog } from './RejoinDialog'
 import { RenameDialog } from './RenameDialog'
 
-type Window = 'invite' | 'settings' | 'keys' | 'rejoin' | 'rename'
+type Window = 'invite' | 'settings' | 'rejoin' | 'rename'
 
 interface Props {
   code: string
@@ -68,7 +67,6 @@ export const TopMenu = ({ code, rejoin, shareable, name, onRename, onQuit }: Pro
           {shareable && <InviteButton code={code} onInvite={invite} />}
           <MuteButton />
           <button onClick={() => show('settings')}>⚙️ {t.settings}</button>
-          <button onClick={() => show('keys')}>⌨️ {t.keybindings}</button>
           {onRename && <button onClick={() => show('rename')}>✏️ {t.changeNickname}</button>}
           {rejoin && <button onClick={() => show('rejoin')}>🔑 {t.rejoinLink}</button>}
           <hr />
@@ -77,7 +75,6 @@ export const TopMenu = ({ code, rejoin, shareable, name, onRename, onQuit }: Pro
       )}
       {window === 'invite' && <InviteDialog code={code} copied={copied} onClose={close} />}
       {window === 'settings' && <SettingsDialog onClose={close} />}
-      {window === 'keys' && <KeybindingsDialog onClose={close} />}
       {window === 'rejoin' && rejoin && <RejoinDialog url={rejoin} onClose={close} />}
       {window === 'rename' && onRename && <RenameDialog current={name ?? ''} onRename={onRename} onClose={close} />}
     </div>

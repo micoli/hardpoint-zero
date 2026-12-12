@@ -2,6 +2,11 @@ import type { HudStore } from '../../game/hudStore'
 import type { Phase, RosterEntry } from '../../shared/core/types'
 import { usePreferences } from '../settings/usePreferences'
 import { AmmoCounter } from './AmmoCounter'
+import { Armor } from './Armor'
+import { FlashOverlay } from './FlashOverlay'
+import { GrenadeSlots } from './GrenadeSlots'
+import { Money } from './Money'
+import { ScopeOverlay } from './ScopeOverlay'
 import { Crosshair } from './Crosshair'
 import { DamageIndicators } from './DamageIndicators'
 import { DeathNotice } from './DeathNotice'
@@ -29,14 +34,20 @@ export const Hud = ({ store, phase, clock, killLimit, roster, selfId }: Props) =
   return (
     <div className="hud">
       <MatchClock phase={phase} clock={clock} roster={roster} selfId={selfId} killLimit={killLimit} />
+      <FlashOverlay seconds={hud.blind} />
       <KillFeed entries={hud.killFeed} roster={roster} selfId={selfId} />
       <DamageIndicators marks={hud.damage} />
       {hud.alive ? (
         <>
-          <Crosshair gap={hud.spread} />
+          {hud.scoped ? <ScopeOverlay /> : <Crosshair gap={hud.spread} />}
           <HitMarker hit={hud.hit} />
           <div className="hud-bottom">
-            <Vitals health={hud.health} protectedFor={hud.protectedFor} />
+            <div className="hud-left">
+              <Vitals health={hud.health} protectedFor={hud.protectedFor} />
+              <Armor armor={hud.armor} helmet={hud.helmet} />
+              {hud.economy && <Money amount={hud.money} />}
+            </div>
+            <GrenadeSlots loadout={hud.loadout} slot={hud.slot} />
             <AmmoCounter weapon={hud.weapon} ammo={hud.ammo} reserve={hud.reserve} reloading={hud.reloading} />
           </div>
         </>

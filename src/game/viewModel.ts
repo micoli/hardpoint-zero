@@ -16,6 +16,8 @@ export interface ViewModelState {
   speed: number
   onGround: boolean
   turn: [number, number]
+  // Field of view in degrees while looking through a scope, which hides the weapon.
+  scopedFov: number | null
 }
 
 // The player's own arms and weapon, drawn over the world in a scene of their own so they never sink into walls.
@@ -57,7 +59,7 @@ export class ViewModel {
   }
 
   update(state: ViewModelState, dt: number, visible: boolean): void {
-    this.holder.visible = visible
+    this.holder.visible = visible && state.scopedFov === null
     this.models.forEach((model, id) => (model.visible = id === state.weapon))
     this.kick = Math.max(0, this.kick - dt * KICK_RECOVERY * this.kick - dt)
     const moving = state.onGround ? Math.min(1, state.speed / 5.5) : 0

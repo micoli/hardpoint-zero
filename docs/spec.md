@@ -70,7 +70,7 @@ Team-based first-person shooter in the browser, host-authoritative and peer-to-p
 
 1. Vertical slice: deathmatch on one map, 2 weapons, movement, prediction and lag compensation, lobby, burger menu, settings, key bindings, CI and Pages deployment.
 2. Bots.
-3. Full arsenal and economy.
+3. Full arsenal and economy (done): 12 weapons in 6 slots (primary, secondary, knife, one grenade each of explosive, blinding and smoke), a sniper scope, vest and helmet, buy menu (`B`) near the spawn for 20 s after a respawn, optional economy (kill rewards, loadout reset on death) or free loadout kept between lives. Bots buy and throw grenades.
 4. Bomb defusal.
 5. Map editor.
 6. Hostage rescue.

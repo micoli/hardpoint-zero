@@ -1,13 +1,14 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import type { PlayerView } from '../shared/core/types'
+import type { GrenadeView, PlayerView, SmokeView } from '../shared/core/types'
 import type { Vec3 } from '../shared/core/vec'
 import { WEAPON_IDS, type WeaponId } from '../shared/core/weapons'
 import type { GameMap } from '../shared/map/map'
 import { Avatar } from './avatar'
 import { Effects } from './effects'
 import { MapView } from './mapView'
+import { Projectiles } from './projectiles'
 import { loadModel } from './models'
 import type { Quality } from './preferences'
 import { ViewModel, type ViewModelState } from './viewModel'
@@ -23,6 +24,8 @@ export interface Frame {
   fov: number
   others: { view: PlayerView; color: string }[]
   viewModel: ViewModelState | null
+  grenades: GrenadeView[]
+  smokes: SmokeView[]
 }
 
 interface Assets {
@@ -55,6 +58,7 @@ export class GameRenderer {
   private mapView: MapView | null = null
   private assets: Assets | null = null
   private viewModel: ViewModel | null = null
+  private projectiles: Projectiles | null = null
   private selfColor = '#ffffff'
   private disposed = false
 
@@ -89,6 +93,8 @@ export class GameRenderer {
     void loadAssets().then((assets) => {
       if (this.disposed) return
       this.assets = assets
+      this.projectiles = new Projectiles(assets.weapons)
+      this.scene.add(this.projectiles.group)
       this.viewModel = new ViewModel(assets.firstPerson, this.selfColor)
       this.viewModel.scene.environment = this.environment
       this.viewModel.scene.environmentIntensity = 0.6
@@ -151,12 +157,13 @@ export class GameRenderer {
       this.camera.updateProjectionMatrix()
     }
     this.syncAvatars(frame)
+    this.projectiles?.update(frame.grenades, frame.smokes, frame.dt)
     this.effects.update(frame.dt)
     this.camera.updateMatrixWorld()
     this.renderer.clear()
     this.renderer.render(this.scene, this.camera)
     if (!this.viewModel) return
-    this.viewModel.update(frame.viewModel ?? { weapon: 'rifle', reloading: 0, drawing: 0, speed: 0, onGround: true, turn: [0, 0] }, frame.dt, frame.viewModel !== null)
+    this.viewModel.update(frame.viewModel ?? { weapon: 'rifle', reloading: 0, drawing: 0, speed: 0, onGround: true, turn: [0, 0], scopedFov: null }, frame.dt, frame.viewModel !== null)
     if (!frame.viewModel) return
     this.renderer.clearDepth()
     this.renderer.render(this.viewModel.scene, this.viewModel.camera)
@@ -170,6 +177,7 @@ export class GameRenderer {
     this.corpses.forEach((corpse) => corpse.dispose())
     this.mapView?.dispose()
     this.effects.dispose()
+    this.projectiles?.dispose()
     this.environment.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()

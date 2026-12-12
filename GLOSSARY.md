@@ -87,7 +87,10 @@ A point of the map where players appear.
 _Avoid_: Start, spawn point
 
 **Buy zone**:
-The area around a team's spawns where the buy menu opens.
+The area around a player's spawn where the buy menu opens, for a short time after each respawn.
+
+**Economy**:
+The option under which weapons cost money, earned by kills; without it the loadout is free and kept between lives.
 
 **Weapon**:
 What a player fires or strikes with: knife, pistol, submachine gun, shotgun, rifle, sniper rifle or machine gun.

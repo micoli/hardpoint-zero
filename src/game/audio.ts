@@ -108,15 +108,78 @@ export const listen = (position: [number, number, number], forward: [number, num
 const within = (at: Position, listener: [number, number, number]) =>
   !at || Math.hypot(at[0] - listener[0], at[1] - listener[1], at[2] - listener[2]) < HEARING_RANGE
 
+interface Voice {
+  crack: number
+  crackLength: number
+  crackGain: number
+  boom: number
+  boomLength: number
+  thump: number
+}
+
+const VOICES: Record<'light' | 'pistol' | 'heavyPistol' | 'smg' | 'rifle' | 'shotgun' | 'sniper' | 'machineGun', Voice> = {
+  light: { crack: 2600, crackLength: 0.1, crackGain: 0.55, boom: 800, boomLength: 0.2, thump: 220 },
+  pistol: { crack: 2100, crackLength: 0.16, crackGain: 0.7, boom: 600, boomLength: 0.35, thump: 190 },
+  heavyPistol: { crack: 1700, crackLength: 0.2, crackGain: 0.85, boom: 500, boomLength: 0.4, thump: 150 },
+  smg: { crack: 2400, crackLength: 0.12, crackGain: 0.6, boom: 700, boomLength: 0.25, thump: 200 },
+  rifle: { crack: 1400, crackLength: 0.22, crackGain: 0.9, boom: 600, boomLength: 0.5, thump: 140 },
+  shotgun: { crack: 900, crackLength: 0.3, crackGain: 1, boom: 400, boomLength: 0.7, thump: 90 },
+  sniper: { crack: 1100, crackLength: 0.35, crackGain: 1, boom: 350, boomLength: 1, thump: 70 },
+  machineGun: { crack: 1300, crackLength: 0.2, crackGain: 0.95, boom: 500, boomLength: 0.5, thump: 100 },
+}
+
+const VOICE_OF: Partial<Record<WeaponId, keyof typeof VOICES>> = {
+  pistol: 'pistol',
+  quill: 'light',
+  vesper: 'heavyPistol',
+  wasp: 'smg',
+  gnat: 'smg',
+  bulwark: 'shotgun',
+  kestrel: 'rifle',
+  rifle: 'rifle',
+  marauder: 'rifle',
+  longshot: 'sniper',
+  anvil: 'machineGun',
+}
+
 export const gunshot = (weapon: WeaponId, at: Position, listener: [number, number, number]) => {
   const audio = ready()
   if (!audio || !within(at, listener)) return
   const out = output(audio, at)
   const now = audio.currentTime
-  const heavy = weapon === 'rifle'
-  noise(audio, out, now, heavy ? 0.22 : 0.16, heavy ? 0.9 : 0.7, 'bandpass', heavy ? 1400 : 2100, 0.7)
-  noise(audio, out, now, heavy ? 0.5 : 0.35, 0.35, 'lowpass', 600)
-  tone(audio, out, now, 0.12, heavy ? 0.6 : 0.45, heavy ? 140 : 190, 45)
+  if (weapon === 'knife') return noise(audio, out, now, 0.12, 0.3, 'highpass', 2500)
+  const voice = VOICES[VOICE_OF[weapon] ?? 'rifle']
+  noise(audio, out, now, voice.crackLength, voice.crackGain, 'bandpass', voice.crack, 0.7)
+  noise(audio, out, now, voice.boomLength, 0.35, 'lowpass', voice.boom)
+  tone(audio, out, now, 0.12, 0.5, voice.thump, 45)
+}
+
+export const throwSwish = (at: Position, listener: [number, number, number]) => {
+  const audio = ready()
+  if (!audio || !within(at, listener)) return
+  noise(audio, output(audio, at), audio.currentTime, 0.18, 0.25, 'bandpass', 1200, 0.8)
+}
+
+export const blast = (weapon: 'frag' | 'flash' | 'smoke', at: Position, listener: [number, number, number]) => {
+  const audio = ready()
+  if (!audio || !within(at, listener)) return
+  const out = output(audio, at)
+  const now = audio.currentTime
+  if (weapon === 'smoke') return noise(audio, out, now, 0.6, 0.35, 'bandpass', 900, 0.5)
+  if (weapon === 'flash') {
+    noise(audio, out, now, 0.25, 0.9, 'highpass', 1800)
+    return tone(audio, out, now, 0.5, 0.25, 3200, 2800)
+  }
+  noise(audio, out, now, 0.9, 1, 'lowpass', 500)
+  noise(audio, out, now, 0.4, 0.7, 'bandpass', 1500, 0.5)
+  tone(audio, out, now, 0.5, 0.8, 90, 30)
+}
+
+// The ring in the ears of a flashed player.
+export const ringing = () => {
+  const audio = ready()
+  if (!audio) return
+  tone(audio, master!, audio.currentTime, 2.5, 0.12, 4200, 4000)
 }
 
 export const footstep = (at: Position, listener: [number, number, number], loud = 1) => {

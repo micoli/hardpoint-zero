@@ -1,10 +1,18 @@
 import { Brain, SKILLS } from '../bot/brain'
 import { BOT_NAMES } from '../bot/names'
 import { mapOf, solidsOf, type GameMap } from '../map/map'
+import { raycast } from '../physics/box'
 import { sanitizeCmd, type Cmd } from './cmd'
 import {
+  ARMOR_ABSORPTION,
+  BUY_RADIUS,
+  BUY_SECONDS,
   EVENTS_KEPT,
+  HELMET_PRICE,
   HISTORY_SECONDS,
+  MAX_ARMOR,
+  MAX_MONEY,
+  VEST_PRICE,
   MAX_HEALTH,
   MAX_PLAYERS,
   MAX_REWIND_SECONDS,
@@ -13,14 +21,30 @@ import {
   RESPAWN_SECONDS,
   SPAWN_PROTECTION_SECONDS,
 } from './config'
+import { FLASH_MAX_SECONDS, FLASH_RANGE, FRAG_DAMAGE, FRAG_RADIUS, isLost, launch, SMOKE_SECONDS, stepGrenade, type Grenade, type Smoke } from './grenades'
 import { trace, type Target, type Zone } from './hitboxes'
 import { eyeOf, KILL_DEPTH, spawnBody, STEP_SECONDS } from './movement'
 import { simulate, type PlayerSim } from './player'
 import { createRandom, hashString } from './random'
 import { DEFAULT_SETTINGS, sanitizeSettings, type Settings } from './settings'
-import type { GameEvent, Phase, PlayerView, RosterEntry, Snapshot } from './types'
+import type { GameEvent, Item, Phase, PlayerView, RosterEntry, Snapshot } from './types'
 import { direction, distance, lerpVec, roundVec, type Vec3 } from './vec'
-import { freshArms, HEAD_MULTIPLIER, LEG_MULTIPLIER, WEAPONS, weaponOf, type Shot, type WeaponId } from './weapons'
+import {
+  FREE_LOADOUT,
+  freshArms,
+  bestSlot,
+  give,
+  isGrenade,
+  LEG_MULTIPLIER,
+  POOR_LOADOUT,
+  WEAPON_IDS,
+  WEAPONS,
+  weaponOf,
+  type Loadout,
+  type Shot,
+  type Throw,
+  type WeaponId,
+} from './weapons'
 
 // Commands a player may have in hand at once; more would let a modified client move faster than everyone.
 const MAX_BUDGET = 12
@@ -43,6 +67,14 @@ export interface Player {
   pitch: number
   budget: number
   bot: boolean
+  money: number
+  armor: number
+  helmet: boolean
+  blind: number
+  // What a player carries from one life to the next when weapons are free.
+  kit: { loadout: Loadout; vest: boolean; helmet: boolean }
+  spawn: Vec3
+  buyLeft: number
 }
 
 interface Frame {
@@ -59,6 +91,9 @@ export interface WorldSave {
   revision: number
   eventSeq: number
   joins: number
+  grenadeSeq: number
+  grenades: Grenade[]
+  smokes: Smoke[]
   players: Player[]
 }
 
@@ -68,7 +103,7 @@ export const cleanName = (name: unknown) => (typeof name === 'string' ? name.rep
 
 export const seedOf = (id: string) => hashString(id)
 
-const multiplier = (zone: Zone) => (zone === 'head' ? HEAD_MULTIPLIER : zone === 'legs' ? LEG_MULTIPLIER : 1)
+const multiplier = (zone: Zone, weapon: WeaponId) => (zone === 'head' ? WEAPONS[weapon].headMultiplier : zone === 'legs' ? LEG_MULTIPLIER : 1)
 
 export class World {
   time = 0
@@ -84,6 +119,9 @@ export class World {
   private eventSeq = 0
   private history: Frame[] = []
   private joins = 0
+  private grenadeSeq = 0
+  private grenades: Grenade[] = []
+  private smokes: Smoke[] = []
   private readonly brains = new Map<string, Brain>()
   private readonly random: () => number
 
@@ -141,6 +179,13 @@ export class World {
       pitch: 0,
       budget: MAX_BUDGET,
       bot,
+      money: this.settings.startMoney,
+      armor: 0,
+      helmet: false,
+      blind: 0,
+      kit: { loadout: [...FREE_LOADOUT], vest: false, helmet: false },
+      spawn: [0, 0, 0],
+      buyLeft: 0,
     }
     this.players.set(id, player)
     if (this.phase !== 'ended') this.respawn(player)
@@ -191,6 +236,7 @@ export class World {
     this.settings = sanitizeSettings(changes, this.settings)
     if (this.settings.map !== before) this.players.forEach((player) => player.connected && this.respawn(player))
     this.brains.clear()
+    this.players.forEach((player) => (player.money = this.settings.startMoney))
     this.syncBots()
     this.revision++
   }
@@ -200,9 +246,13 @@ export class World {
     this.phase = 'playing'
     this.clock = this.settings.minutes * 60
     this.winner = null
+    this.grenades = []
+    this.smokes = []
     this.players.forEach((player) => {
       player.kills = 0
       player.deaths = 0
+      player.money = this.settings.startMoney
+      player.kit = { loadout: [...FREE_LOADOUT], vest: false, helmet: false }
       if (player.connected) this.respawn(player)
     })
     this.revision++
@@ -214,6 +264,8 @@ export class World {
     this.clock = 0
     this.winner = null
     ;[...this.players.values()].filter((player) => !player.connected).forEach((player) => this.players.delete(player.id))
+    this.grenades = []
+    this.smokes = []
     this.syncBots()
     this.players.forEach((player) => this.respawn(player))
     this.revision++
@@ -234,8 +286,9 @@ export class World {
   private act(player: Player, cmd: Cmd): void {
     if (!player.alive || this.phase === 'ended') return
     const id = player.id
-    const { sim, shots, fallDamage } = simulate(player.sim, cmd, this.map, seedOf(id))
+    const { sim, shots, throws, fallDamage } = simulate(player.sim, cmd, this.map, seedOf(id))
     player.sim = sim
+    throws.forEach((thrown) => this.launchGrenade(player, thrown))
     if (shots.length) player.protectedFor = 0
     if (fallDamage) this.damage(player, fallDamage, null, null, null, sim.body.pos)
     if (player.alive && sim.body.pos[1] < KILL_DEPTH) this.kill(player, null, null, null)
@@ -248,10 +301,13 @@ export class World {
     this.players.forEach((player) => {
       player.budget = Math.min(MAX_BUDGET, player.budget + dt / STEP_SECONDS)
       player.protectedFor = Math.max(0, player.protectedFor - dt)
+      player.blind = Math.max(0, player.blind - dt)
+      player.buyLeft = Math.max(0, player.buyLeft - dt)
       if (player.alive || !player.connected || this.phase === 'ended') return
       player.respawnIn -= dt
       if (player.respawnIn <= 0) this.respawn(player)
     })
+    this.flyGrenades(dt)
     if (this.phase === 'playing') {
       this.clock = Math.max(0, this.clock - dt)
       if (this.clock === 0) this.end(this.leader())
@@ -286,8 +342,21 @@ export class World {
           }),
         ),
       self: self
-        ? { sim: self.sim, alive: self.alive, health: self.health, respawnIn: Math.max(0, self.respawnIn), protectedFor: self.protectedFor }
+        ? {
+            sim: self.sim,
+            alive: self.alive,
+            health: self.health,
+            respawnIn: Math.max(0, self.respawnIn),
+            protectedFor: self.protectedFor,
+            money: self.money,
+            armor: self.armor,
+            helmet: self.helmet,
+            blind: self.blind,
+            canBuy: self.alive && this.canBuy(self),
+          }
         : null,
+      grenades: this.grenades.map(({ id, weapon, pos }) => ({ id, weapon, pos: roundVec(pos) })),
+      smokes: this.smokes.map(({ id, pos, age }) => ({ id, pos, age: Math.round(age * 10) / 10 })),
       events: this.events.filter((event) => event.id > afterEvent),
     }
   }
@@ -307,6 +376,9 @@ export class World {
       revision: this.revision,
       eventSeq: this.eventSeq,
       joins: this.joins,
+      grenadeSeq: this.grenadeSeq,
+      grenades: structuredClone(this.grenades),
+      smokes: structuredClone(this.smokes),
       players: structuredClone(this.roster()),
     }
   }
@@ -321,6 +393,9 @@ export class World {
     world.revision = save.revision
     world.eventSeq = save.eventSeq
     world.joins = save.joins
+    world.grenadeSeq = save.grenadeSeq ?? 0
+    world.grenades = save.grenades ?? []
+    world.smokes = save.smokes ?? []
     save.players.forEach((player) => world.players.set(player.id, { ...player, bot: player.bot === true, ack: 0, budget: MAX_BUDGET }))
     return world
   }
@@ -362,7 +437,7 @@ export class World {
     alive.forEach((player) => {
       if (!player.bot) return
       const others = alive.filter((other) => other !== player).map(({ id, sim }) => ({ id, pos: sim.body.pos, crouched: sim.body.crouched }))
-      const orders = this.brainOf(player).think({ map: this.map, sim: player.sim, yaw: player.yaw, pitch: player.pitch, others }, dt)
+      const orders = this.brainOf(player).think({ map: this.map, sim: player.sim, yaw: player.yaw, pitch: player.pitch, others, smokes: this.smokes, blind: player.blind > 0 }, dt)
       player.ack += 1
       player.yaw = orders.yaw
       player.pitch = orders.pitch
@@ -384,6 +459,7 @@ export class World {
     this.phase = 'ended'
     this.winner = winner
     this.clock = 0
+    this.grenades = []
     this.revision++
   }
 
@@ -394,14 +470,23 @@ export class World {
     const spot = spawns
       .map((spawn) => ({ spawn, room: Math.min(Infinity, ...others.map((pos) => distance(pos, spawn.at))) + this.random() }))
       .sort((a, b) => b.room - a.room)[0]?.spawn ?? { at: [0, 0, 0] as Vec3, yaw: 0 }
-    player.sim = { body: spawnBody(spot.at), arms: freshArms() }
+    const economy = this.settings.economy
+    player.sim = { body: spawnBody(spot.at), arms: freshArms(economy ? POOR_LOADOUT : player.kit.loadout) }
+    player.armor = !economy && player.kit.vest ? MAX_ARMOR : 0
+    player.helmet = !economy && player.kit.helmet
+    player.blind = 0
+    player.spawn = [...spot.at]
+    player.buyLeft = BUY_SECONDS
     player.alive = true
     player.health = MAX_HEALTH
     player.respawnIn = 0
     player.protectedFor = SPAWN_PROTECTION_SECONDS
     player.yaw = spot.yaw
     player.pitch = 0
-    if (player.bot) this.brainOf(player).reset()
+    if (player.bot) {
+      this.brainOf(player).reset()
+      this.autoBuy(player)
+    }
     this.emit({ kind: 'spawn', player: player.id, yaw: spot.yaw })
   }
 
@@ -440,15 +525,121 @@ export class World {
     if (!result.victim) return
     const victim = this.players.get(result.victim.id)
     if (!victim) return
-    this.damage(victim, Math.round(weapon.damage * multiplier(result.victim.zone)), shooter, weapon.id, result.victim.zone, origin)
+    const lost = weapon.falloff * Math.min(1, distance(origin, result.end) / weapon.range)
+    const amount = Math.max(1, Math.round(weapon.damage * (1 - lost) * multiplier(result.victim.zone, weapon.id)))
+    this.damage(victim, amount, shooter, weapon.id, result.victim.zone, origin)
+  }
+
+  private launchGrenade(player: Player, thrown: Throw): void {
+    this.grenades.push(launch(++this.grenadeSeq, thrown.weapon, player.id, eyeOf(player.sim.body), thrown.yaw, thrown.pitch, player.sim.body.vel))
+    this.emit({ kind: 'throw', by: player.id, weapon: thrown.weapon })
+  }
+
+  private flyGrenades(dt: number): void {
+    if (this.grenades.length === 0 && this.smokes.length === 0) return
+    const flying: Grenade[] = []
+    for (const grenade of this.grenades) {
+      const next = stepGrenade(grenade, this.map, dt)
+      if (isLost(next)) continue
+      if (next.fuse > 0) flying.push(next)
+      else this.blast(next)
+    }
+    this.grenades = flying
+    this.smokes.forEach((smoke) => (smoke.age += dt))
+    this.smokes = this.smokes.filter((smoke) => smoke.age < SMOKE_SECONDS)
+  }
+
+  private blast({ weapon, pos, owner }: Grenade): void {
+    this.emit({ kind: 'blast', weapon, pos: roundVec(pos) })
+    if (weapon === 'smoke') {
+      this.smokes.push({ id: ++this.grenadeSeq, pos: [...pos], age: 0 })
+      return
+    }
+    const solids = solidsOf(this.map)
+    const source: Vec3 = [pos[0], pos[1] + 0.15, pos[2]]
+    const thrower = this.players.get(owner) ?? null
+    this.players.forEach((player) => {
+      if (!player.alive) return
+      const body: Vec3 = [player.sim.body.pos[0], player.sim.body.pos[1] + 1, player.sim.body.pos[2]]
+      const range = distance(source, body)
+      const limit = weapon === 'frag' ? FRAG_RADIUS : FLASH_RANGE
+      if (range > limit) return
+      const dir: Vec3 = [(body[0] - source[0]) / (range || 1), (body[1] - source[1]) / (range || 1), (body[2] - source[2]) / (range || 1)]
+      if (range > 0.2 && raycast(source, dir, solids, range)) return
+      if (weapon === 'frag') {
+        this.damage(player, Math.round(FRAG_DAMAGE * (1 - range / FRAG_RADIUS)), thrower, 'frag', 'body', source)
+        return
+      }
+      const look = direction(player.yaw, player.pitch)
+      const facing = (look[0] * -dir[0] + look[1] * -dir[1] + look[2] * -dir[2] + 1) / 2
+      player.blind = Math.max(player.blind, FLASH_MAX_SECONDS * (0.2 + 0.8 * facing) * (1 - 0.5 * (range / FLASH_RANGE)))
+    })
+  }
+
+  // Free in the warm-up and when weapons are free; otherwise paid for, near the spawn, a while after it.
+  private canBuy(player: Player): boolean {
+    if (this.phase === 'lobby') return true
+    const here = player.sim.body.pos
+    return player.buyLeft > 0 && Math.hypot(here[0] - player.spawn[0], here[2] - player.spawn[2]) <= BUY_RADIUS
+  }
+
+  buy(id: string, item: Item): boolean {
+    const player = this.players.get(id)
+    if (!player || !player.alive || this.phase === 'ended' || !this.canBuy(player)) return false
+    const free = !this.settings.economy || this.phase === 'lobby'
+    const arms = player.sim.arms
+    let price: number
+    if (item === 'vest') price = VEST_PRICE
+    else if (item === 'helmet') price = HELMET_PRICE
+    else if ((WEAPON_IDS as readonly string[]).includes(item)) price = WEAPONS[item].price
+    else return false
+    if (!free && player.money < price) return false
+    if (item === 'vest' && player.armor >= MAX_ARMOR) return false
+    if (item === 'helmet' && player.helmet) return false
+    if (item !== 'vest' && item !== 'helmet') {
+      const slot = WEAPONS[item].slot
+      if (item === 'knife' || arms.loadout[slot] === item || (isGrenade(item) && arms.loadout[slot])) return false
+      player.sim = { ...player.sim, arms: give(arms, item) }
+      if (!this.settings.economy) player.kit.loadout[slot] = item
+    } else if (item === 'vest') {
+      player.armor = MAX_ARMOR
+      if (!this.settings.economy) player.kit.vest = true
+    } else {
+      player.helmet = true
+      if (!this.settings.economy) player.kit.helmet = true
+    }
+    if (!free) player.money -= price
+    this.revision++
+    return true
+  }
+
+  // Bots buy a rifle-class weapon they can afford, then armor.
+  private autoBuy(bot: Player): void {
+    const pool: WeaponId[] = ['rifle', 'kestrel', 'wasp', 'gnat', 'bulwark', 'marauder', 'anvil']
+    const free = !this.settings.economy || this.phase === 'lobby'
+    const affordable = pool.filter((id) => free || WEAPONS[id].price <= bot.money)
+    const pick = affordable[Math.floor(this.random() * affordable.length)]
+    if (pick) this.buy(bot.id, pick)
+    this.buy(bot.id, 'vest')
+    this.buy(bot.id, 'helmet')
+    if (this.random() < 0.5) this.buy(bot.id, 'frag')
+    if (this.random() < 0.4) this.buy(bot.id, 'flash')
+    bot.sim.arms.slot = bestSlot(bot.sim.arms.loadout)
+    bot.sim.arms.draw = 0
   }
 
   private damage(victim: Player, amount: number, attacker: Player | null, weapon: WeaponId | null, zone: Zone | null, from: Vec3): void {
     if (!victim.alive) return
     if (attacker && victim.protectedFor > 0) return
     if (victim.bot && attacker && attacker !== victim) this.brainOf(victim).hear(attacker.sim.body.pos)
-    victim.health = Math.max(0, victim.health - amount)
-    this.emit({ kind: 'hit', by: attacker?.id ?? victim.id, target: victim.id, damage: amount, zone: zone ?? 'body', from: roundVec(from) })
+    let dealt = amount
+    if (zone && victim.armor > 0 && (zone !== 'head' || victim.helmet)) {
+      const soaked = Math.min(victim.armor, Math.round(amount * ARMOR_ABSORPTION))
+      victim.armor -= soaked
+      dealt = amount - soaked
+    }
+    victim.health = Math.max(0, victim.health - dealt)
+    this.emit({ kind: 'hit', by: attacker?.id ?? victim.id, target: victim.id, damage: dealt, zone: zone ?? 'body', from: roundVec(from) })
     if (victim.health === 0) this.kill(victim, attacker, weapon, zone)
   }
 
@@ -458,7 +649,10 @@ export class World {
     victim.respawnIn = RESPAWN_SECONDS
     const scored = this.phase === 'playing'
     if (scored) victim.deaths++
-    if (scored && killer && killer !== victim) killer.kills++
+    if (scored && killer && killer !== victim) {
+      killer.kills++
+      if (this.settings.economy && weapon) killer.money = Math.min(MAX_MONEY, killer.money + WEAPONS[weapon].reward)
+    }
     this.emit({ kind: 'kill', killer: killer?.id ?? null, victim: victim.id, weapon, zone })
     this.revision++
     if (scored && killer && killer.kills >= this.settings.killLimit) this.end(killer.id)

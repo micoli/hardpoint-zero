@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import type { Vec3 } from '../shared/core/vec'
+import type { GrenadeId } from '../shared/core/weapons'
+import { softTexture } from './softTexture'
 
 const TRACER_SECONDS = 0.07
 const FLASH_SECONDS = 0.05
@@ -61,6 +63,21 @@ export class Effects {
     const n = new THREE.Vector3(...normal)
     decal.position.set(...at).addScaledVector(n, 0.005)
     decal.lookAt(decal.position.clone().add(n))
+  }
+
+  blast(weapon: GrenadeId, at: THREE.Vector3): void {
+    if (weapon === 'smoke') return this.burst(at, 0xc9ccd0, 3, 0.5, false)
+    if (weapon === 'flash') return this.burst(at, 0xffffff, 9, 0.18, true)
+    this.burst(at, 0xffa43a, 7, 0.28, true)
+    this.burst(at, 0x6a6258, 5, 0.9, false)
+  }
+
+  private burst(at: THREE.Vector3, color: number, size: number, life: number, glow: boolean): void {
+    const material = new THREE.SpriteMaterial({ map: softTexture(), color, transparent: true, depthWrite: false, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending })
+    const sprite = new THREE.Sprite(material)
+    sprite.position.copy(at).add(new THREE.Vector3(0, 0.6, 0))
+    sprite.scale.setScalar(size * 0.5)
+    this.add(sprite, life, 1.4)
   }
 
   update(dt: number): void {

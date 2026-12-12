@@ -17,6 +17,8 @@ export const TouchControls = ({ state }: { state: TouchState }) => {
       <TouchButton state={state} label={t.crouch} className="crouch" toggle="crouch" />
       <TouchButton state={state} label={t.reload} className="reload" pulse="reload" />
       <TouchButton state={state} label={t.switchWeapon} className="switch" pulse="switchWeapon" />
+      <TouchButton state={state} label={t.scope} className="scope" toggle="scope" />
+      <TouchButton state={state} label={t.buy} className="buy" pulse="buy" />
       <TouchButton state={state} label={t.scores} className="scores" held="scoreboard" />
       <p className="landscape-hint">{t.landscape}</p>
     </div>

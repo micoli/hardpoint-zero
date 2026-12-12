@@ -15,7 +15,11 @@ export interface InputFrame {
   // Turn asked for, in radians: right and up.
   turn: [number, number]
   scoreboard: boolean
+  // The buy menu was asked for since the last frame.
+  buy: boolean
 }
+
+const SLOT_COMMANDS: Command[] = ['primary', 'secondary', 'knife', 'frag', 'flash', 'smoke']
 
 const inDialog = () => document.querySelector('dialog[open]') !== null
 
@@ -30,7 +34,7 @@ export class Controls {
   private readonly held = new Set<Command>()
   // Presses since the last sample, so a press released within one frame still counts.
   private readonly tapped = new Set<Command>()
-  private readonly toggled = { crouch: false, walk: false }
+  private readonly toggled = { crouch: false, walk: false, scope: false }
   private dx = 0
   private dy = 0
   private slot = -1
@@ -132,9 +136,13 @@ export class Controls {
     if (crouch) buttons |= BUTTONS.crouch
     if (walk) buttons |= BUTTONS.walk
     if (down('fire') || touch.fire || touch.taps.fire) buttons |= BUTTONS.fire
+    const scope = touch.scope || (modes.scope === 'toggle' ? this.toggled.scope : this.held.has('scope'))
+    if (scope) buttons |= BUTTONS.scope
     if (down('reload') || touch.reload) buttons |= BUTTONS.reload
     touch.reload = false
     touch.taps = { fire: false, jump: false }
+    const buy = this.tapped.has('buy') || touch.buy
+    touch.buy = false
     this.tapped.clear()
 
     const slot = this.slot
@@ -157,7 +165,7 @@ export class Controls {
     }
     this.dx = 0
     this.dy = 0
-    return { move, buttons, slot, cycle, turn, scoreboard: this.held.has('scoreboard') || touch.scoreboard }
+    return { move, buttons, slot, cycle, turn, scoreboard: this.held.has('scoreboard') || touch.scoreboard, buy }
   }
 
   dispose(): void {
@@ -166,11 +174,11 @@ export class Controls {
   }
 
   private press(command: Command, momentary = false): void {
-    if (command === 'primary') this.slot = 0
-    else if (command === 'secondary') this.slot = 1
+    const slot = SLOT_COMMANDS.indexOf(command)
+    if (slot >= 0) this.slot = slot
     else if (command === 'next') this.cycle += 1
     else if (command === 'previous') this.cycle -= 1
-    else if (command === 'crouch' || command === 'walk') this.toggled[command] = !this.toggled[command]
+    else if (command === 'crouch' || command === 'walk' || command === 'scope') this.toggled[command] = !this.toggled[command]
     if (momentary) return
     this.held.add(command)
     this.tapped.add(command)
@@ -186,8 +194,18 @@ export class Controls {
   }
 }
 
-export const chooseSlot = (frame: Pick<InputFrame, 'slot' | 'cycle'>, current: number, count: number): number => {
+// The slot to take for this frame, or -1; cycling skips the slots with nothing in them.
+export const chooseSlot = (frame: Pick<InputFrame, 'slot' | 'cycle'>, current: number, owned: readonly boolean[]): number => {
   if (frame.slot >= 0) return frame.slot
   if (frame.cycle === 0) return -1
-  return (((current + frame.cycle) % count) + count) % count
+  const step = Math.sign(frame.cycle)
+  const count = owned.length
+  let slot = current
+  for (let moved = 0; moved < Math.abs(frame.cycle); moved++) {
+    for (let tries = 0; tries < count; tries++) {
+      slot = (((slot + step) % count) + count) % count
+      if (owned[slot]) break
+    }
+  }
+  return slot
 }

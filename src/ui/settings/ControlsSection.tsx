@@ -48,6 +48,7 @@ export const ControlsSection = () => {
         <>
           <SettingChoice label={t.crouchMode} value={modes.crouch} choices={MODES} format={(mode) => t[mode]} onChange={setMode('crouch')} />
           <SettingChoice label={t.walkMode} value={modes.walk} choices={MODES} format={(mode) => t[mode]} onChange={setMode('walk')} />
+          <SettingChoice label={t.scopeMode} value={modes.scope} choices={MODES} format={(mode) => t[mode]} onChange={setMode('scope')} />
         </>
       )}
       <SettingToggle label={t.invertY} checked={preferences.invertY} onChange={(invertY) => setPreferences({ invertY })} />

@@ -1,28 +1,31 @@
+import { useEffect } from 'react'
 import { resetBindings } from '../../game/input/bindingStore'
 import { useI18n } from '../../i18n/language'
-import { Modal } from '../common/Modal'
 import { usePreferences } from '../settings/usePreferences'
 import { BindingsTable } from './BindingsTable'
 import { useKeyCapture } from './useKeyCapture'
 
-export const KeybindingsDialog = ({ onClose }: { onClose: () => void }) => {
+interface Props {
+  // Told when a key is being waited for, so that a window around it keeps Escape for cancelling.
+  onCapturing?: (capturing: boolean) => void
+}
+
+export const KeybindingsSection = ({ onCapturing }: Props) => {
   const { t } = useI18n()
   const { profile } = usePreferences()
   const { bindings, target, listen } = useKeyCapture()
+  const capturing = target !== null
+
+  useEffect(() => onCapturing?.(capturing), [capturing, onCapturing])
 
   return (
-    <Modal label={t.keybindings} className="keybindings-dialog" keepOpen={target !== null} onClose={onClose}>
-      <h2>
+    <section>
+      <h4>
         {t.keybindings} <small>{t.profiles[profile]}</small>
-      </h2>
-      <p>{t.keybindingsHint}</p>
+      </h4>
+      <p className="setting-note">{t.keybindingsHint}</p>
       <BindingsTable bindings={bindings} target={target} onListen={listen} />
-      <footer>
-        <button onClick={resetBindings}>{t.resetKeys}</button>
-        <button className="primary" onClick={onClose}>
-          {t.close}
-        </button>
-      </footer>
-    </Modal>
+      <button onClick={resetBindings}>{t.resetKeys}</button>
+    </section>
   )
 }

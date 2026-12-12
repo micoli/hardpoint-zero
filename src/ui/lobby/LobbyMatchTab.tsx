@@ -30,6 +30,8 @@ export const LobbyMatchTab = ({ settings, onChange }: Props) => {
           onChange={change('botDifficulty')}
         />
       )}
+      <SettingToggle label={t.economy} checked={settings.economy} onChange={change('economy')} />
+      {settings.economy && <SettingChoice label={t.startMoney} value={settings.startMoney} choices={SETTING_CHOICES.startMoney} onChange={change('startMoney')} />}
       <SettingToggle label={t.aimAssist} checked={settings.aimAssist} onChange={change('aimAssist')} />
     </>
   )

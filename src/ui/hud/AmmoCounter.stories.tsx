@@ -11,4 +11,8 @@ export const Full: Story = {}
 
 export const Low: Story = { args: { ammo: 4 } }
 
+export const Knife: Story = { args: { weapon: 'knife', ammo: 0, reserve: 0 } }
+
+export const Grenade: Story = { args: { weapon: 'frag', ammo: 1, reserve: 0 } }
+
 export const Reloading: Story = { args: { weapon: 'pistol', reloading: true } }

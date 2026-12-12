@@ -12,6 +12,7 @@ export const CROSSHAIR_COLORS = ['#4ade80', '#f8fafc', '#facc15', '#22d3ee', '#f
 export interface HoldModes {
   crouch: 'hold' | 'toggle'
   walk: 'hold' | 'toggle'
+  scope: 'hold' | 'toggle'
 }
 
 export interface Preferences {
@@ -48,9 +49,9 @@ const defaults = (): Preferences => ({
   profile: detectProfile(),
   sensitivity: { mouse: 1, trackpad: 1, touch: 1 },
   holdModes: {
-    mouse: { crouch: 'hold', walk: 'hold' },
-    trackpad: { crouch: 'toggle', walk: 'toggle' },
-    touch: { crouch: 'toggle', walk: 'toggle' },
+    mouse: { crouch: 'hold', walk: 'hold', scope: 'hold' },
+    trackpad: { crouch: 'toggle', walk: 'toggle', scope: 'toggle' },
+    touch: { crouch: 'toggle', walk: 'toggle', scope: 'toggle' },
   },
   smoothing: 0.35,
   acceleration: 0.6,
@@ -85,6 +86,7 @@ export const parsePreferences = (json: string | null, fallback = defaults()): Pr
     holdModes: perProfile((_, profile) => ({
       crouch: holdMode(saved.holdModes?.[profile]?.crouch, fallback.holdModes[profile].crouch),
       walk: holdMode(saved.holdModes?.[profile]?.walk, fallback.holdModes[profile].walk),
+      scope: holdMode(saved.holdModes?.[profile]?.scope, fallback.holdModes[profile].scope),
     })),
     smoothing: clamp(saved.smoothing, LIMITS.smoothing, fallback.smoothing),
     acceleration: clamp(saved.acceleration, LIMITS.acceleration, fallback.acceleration),

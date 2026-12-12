@@ -1,4 +1,4 @@
-import type { WeaponId } from '../shared/core/weapons'
+import type { Loadout, WeaponId } from '../shared/core/weapons'
 
 export interface KillEntry {
   id: number
@@ -24,6 +24,18 @@ export interface HudState {
   ammo: number
   reserve: number
   reloading: boolean
+  money: number
+  armor: number
+  helmet: boolean
+  // Seconds of flash blindness left, and how long the last flash lasted.
+  blind: number
+  scoped: boolean
+  scopeFov: number
+  canBuy: boolean
+  buying: boolean
+  economy: boolean
+  loadout: Loadout
+  slot: number
   // Crosshair gap, in pixels.
   spread: number
   killFeed: KillEntry[]
@@ -45,6 +57,17 @@ export const INITIAL_HUD: HudState = {
   ammo: 0,
   reserve: 0,
   reloading: false,
+  money: 0,
+  armor: 0,
+  helmet: false,
+  blind: 0,
+  scoped: false,
+  scopeFov: 0,
+  canBuy: false,
+  buying: false,
+  economy: false,
+  loadout: [null, null, null, null, null, null],
+  slot: 0,
   spread: 6,
   killFeed: [],
   hit: { id: 0, head: false, kill: false },

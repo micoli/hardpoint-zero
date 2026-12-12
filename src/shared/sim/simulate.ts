@@ -10,6 +10,7 @@ export interface MatchSetup {
   bots: number
   minutes: number
   killLimit: number
+  economy: boolean
 }
 
 export interface MatchRecord {
@@ -37,7 +38,7 @@ interface Anchor {
 // A whole deathmatch between bots only, played on the host's simulation.
 export const simulate = (setup: MatchSetup): MatchRecord => {
   const world = new World(setup.seed)
-  world.configure({ bots: setup.bots, botDifficulty: setup.difficulty, minutes: setup.minutes, killLimit: setup.killLimit })
+  world.configure({ bots: setup.bots, botDifficulty: setup.difficulty, minutes: setup.minutes, killLimit: setup.killLimit, economy: setup.economy })
   world.start()
   const anchors = new Map<string, Anchor>()
   const record: MatchRecord = {

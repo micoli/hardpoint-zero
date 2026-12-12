@@ -2,8 +2,8 @@ import { useRef, type PointerEvent } from 'react'
 import type { TouchState } from '../../game/input/touchState'
 
 type Held = 'fire' | 'jump' | 'scoreboard'
-type Pulse = 'reload' | 'switchWeapon'
-type Toggle = 'crouch' | 'walk'
+type Pulse = 'reload' | 'switchWeapon' | 'buy'
+type Toggle = 'crouch' | 'walk' | 'scope'
 
 interface Props {
   state: TouchState

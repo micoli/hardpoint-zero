@@ -1,6 +1,6 @@
 import type { InputProfile } from './profiles'
 
-export const COMMANDS = ['forward', 'back', 'left', 'right', 'jump', 'crouch', 'walk', 'fire', 'reload', 'primary', 'secondary', 'next', 'previous', 'scoreboard'] as const
+export const COMMANDS = ['forward', 'back', 'left', 'right', 'jump', 'crouch', 'walk', 'fire', 'reload', 'primary', 'secondary', 'knife', 'frag', 'flash', 'smoke', 'next', 'previous', 'scope', 'buy', 'scoreboard'] as const
 
 export type Command = (typeof COMMANDS)[number]
 
@@ -21,8 +21,14 @@ const MOUSE: Bindings = {
   reload: ['KeyR', ''],
   primary: ['Digit1', ''],
   secondary: ['Digit2', ''],
+  knife: ['Digit3', ''],
+  frag: ['Digit4', ''],
+  flash: ['Digit5', ''],
+  smoke: ['Digit6', ''],
   next: ['WheelDown', 'KeyE'],
   previous: ['WheelUp', 'KeyQ'],
+  scope: ['Mouse2', 'KeyK'],
+  buy: ['KeyB', ''],
   scoreboard: ['Tab', ''],
 }
 

@@ -3,7 +3,8 @@ import { eyeOf, STEP_SECONDS } from '../core/movement'
 import type { PlayerSim } from '../core/player'
 import type { BotDifficulty } from '../core/settings'
 import { distance, type Vec3 } from '../core/vec'
-import { weaponOf } from '../core/weapons'
+import { SLOT, usableSlot, weaponOf } from '../core/weapons'
+import { smokeBlocks, type Smoke } from '../core/grenades'
 import { solidsOf, type GameMap } from '../map/map'
 import { raycast } from '../physics/box'
 import { findPath, navGridOf, nearestNode, type NavGrid, type NavNode } from './navGrid'
@@ -23,6 +24,9 @@ export interface BotSenses {
   pitch: number
   // Everyone else alive.
   others: Contact[]
+  smokes: Pick<Smoke, 'pos'>[]
+  // Flashed: sees nothing for now.
+  blind: boolean
 }
 
 interface Skill {
@@ -114,6 +118,7 @@ export class Brain {
   private strafe = 1
   private strafeIn = 0
   private pauseIn = 0
+  private grenadeIn = 0
   private fired = false
   private stuckClock = 0
   private stuckFrom: Vec3 | null = null
@@ -136,6 +141,14 @@ export class Brain {
     this.goal = null
     this.stuck = 0
     this.stuckFrom = null
+    this.grenadeIn = 2 + this.random() * 6
+  }
+
+  // The slot of a grenade worth throwing at something this far, or -1; smoke is only for cover.
+  private grenadeFor(arms: PlayerSim['arms'], range: number): number {
+    if (arms.loadout[SLOT.frag] && range > 9 && range < 26) return SLOT.frag
+    if (arms.loadout[SLOT.flash] && range > 7 && range < 30) return SLOT.flash
+    return -1
   }
 
   // Shot from somewhere: the bot turns to look there.
@@ -161,7 +174,9 @@ export class Brain {
     const ammo = arms.ammo[arms.slot]!
     const reserve = arms.reserve[arms.slot]!
 
-    if (ammo === 0 && reserve === 0) slot = arms.slot === 0 ? 1 : 0
+    this.grenadeIn = Math.max(0, this.grenadeIn - dt)
+    if (!target && weapon.slot >= SLOT.frag) slot = usableSlot(arms)
+    else if (ammo === 0 && reserve === 0 && weapon.magazine > 0) slot = usableSlot(arms)
     else if (ammo === 0 || (!target && ammo < weapon.magazine / 2 && reserve > 0 && !this.lastSeen)) buttons |= BUTTONS.reload
 
     if (target) {
@@ -178,6 +193,11 @@ export class Brain {
       const off = Math.hypot(wrap(this.yaw - wantYaw), this.pitch - wantPitch)
       const tolerance = Math.atan2(TARGET_RADIUS, range) * (this.skill.stopsToShoot ? 1.2 : 2.5)
       const ready = this.seenFor >= this.skill.reaction && off < tolerance + this.skill.aimError * settle
+      const grenade = this.grenadeFor(arms, range)
+      if (weapon.slot < SLOT.frag && grenade >= 0 && this.seenFor > 0.4 && this.grenadeIn === 0) {
+        slot = grenade
+        this.grenadeIn = 6 + this.random() * 8
+      }
       this.pauseIn = Math.max(0, this.pauseIn - dt)
       if (ready && range > 10 && arms.burst >= this.skill.burst) this.pauseIn = TAP_PAUSE
       const shooting = ready && this.pauseIn === 0 && ammo > 0 && arms.reload === 0
@@ -205,7 +225,7 @@ export class Brain {
       this.sinceLook = 0
       const solids = solidsOf(senses.map)
       const half = this.skill.fieldOfView / 2
-      this.visible = senses.others.filter((contact) => {
+      this.visible = senses.blind ? [] : senses.others.filter((contact) => {
         const chest = chestOf(contact)
         const range = distance(eye, chest)
         if (range > SIGHT_RANGE) return false
@@ -213,7 +233,7 @@ export class Brain {
         const facing = Math.abs(wrap(yaw - this.yaw)) <= half && Math.abs(pitch - this.pitch) <= half
         if (!facing && range > HEARING_RANGE && contact.id !== this.target) return false
         const dir: Vec3 = [(chest[0] - eye[0]) / range, (chest[1] - eye[1]) / range, (chest[2] - eye[2]) / range]
-        return !raycast(eye, dir, solids, range)
+        return !raycast(eye, dir, solids, range) && !smokeBlocks(eye, chest, senses.smokes)
       })
       if (!this.visible.some((contact) => contact.id === this.target)) {
         const nearest = [...this.visible].sort((a, b) => distance(eye, a.pos) - distance(eye, b.pos))[0]

@@ -4,6 +4,7 @@ import { writeGlb, type Model } from './glb.ts'
 import { palette, TEAM } from './kit.ts'
 import { character } from './models/character.ts'
 import { barrel, crate, crateSmall, lamp, pallet, sandbags } from './models/props.ts'
+import { DESIGNS } from './models/guns.ts'
 import { firstPerson, worldWeapon } from './models/weapons.ts'
 import { triangleCount } from './mesh.ts'
 
@@ -18,12 +19,7 @@ const GROUPS: { dir: string; models: Record<string, () => Model> }[] = [
   },
   {
     dir: 'weapons',
-    models: {
-      rifle: () => worldWeapon('rifle'),
-      pistol: () => worldWeapon('pistol'),
-      'fp-rifle': () => firstPerson('rifle'),
-      'fp-pistol': () => firstPerson('pistol'),
-    },
+    models: Object.fromEntries(Object.keys(DESIGNS).flatMap((id) => [[id, () => worldWeapon(id)], [`fp-${id}`, () => firstPerson(id)]])),
   },
   { dir: 'characters', models: { soldier: character } },
 ]

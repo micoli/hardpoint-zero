@@ -2,9 +2,9 @@ import * as THREE from 'three'
 import { BUTTONS, clampPitch, type Cmd } from '../shared/core/cmd'
 import { trace, type Target } from '../shared/core/hitboxes'
 import { eyeOf, RUN_SPEED, STEP_SECONDS } from '../shared/core/movement'
-import type { GameEvent, PlayerView, Snapshot } from '../shared/core/types'
+import type { GameEvent, Item, PlayerView, Snapshot } from '../shared/core/types'
 import { direction, distance, type Vec3 } from '../shared/core/vec'
-import { spreadOf, WEAPONS, weaponOf, type Shot } from '../shared/core/weapons'
+import { ownedSlots, spreadOf, WEAPONS, weaponOf, type Shot } from '../shared/core/weapons'
 import { seedOf } from '../shared/core/world'
 import { mapOf, solidsOf, type GameMap } from '../shared/map/map'
 import { HostClock } from '../net/hostClock'
@@ -17,6 +17,7 @@ import { chooseSlot, Controls, type InputFrame } from './input/controls'
 import { createTouchState } from './input/touchState'
 import { getPreferences, subscribePreferences } from './preferences'
 import { GameRenderer } from './renderer'
+import type { ViewModelState } from './viewModel'
 
 const MAX_STEPS_PER_FRAME = 5
 const LATCHED = BUTTONS.fire | BUTTONS.jump | BUTTONS.reload
@@ -34,7 +35,7 @@ const PING_EVERY_SECONDS = 2
 const RECOIL_RESET = 0.35
 const VIEW_PUNCH = 0.6
 
-const NEUTRAL: InputFrame = { move: [0, 0], buttons: 0, slot: -1, cycle: 0, turn: [0, 0], scoreboard: false }
+const NEUTRAL: InputFrame = { move: [0, 0], buttons: 0, slot: -1, cycle: 0, turn: [0, 0], scoreboard: false, buy: false }
 
 // One player's view of the match: their predicted self, the others drawn in the past, their input sent to the host.
 export class ClientGame {
@@ -132,7 +133,19 @@ export class ClientGame {
     if (self?.alive) this.deathEye = null
     if (snapshot.phase === 'ended' && !this.ended) this.controls.unlock()
     this.ended = snapshot.phase === 'ended'
-    this.hud.set({ alive: self?.alive ?? false, health: self?.health ?? 0, respawnIn: Math.ceil(self?.respawnIn ?? 0), protectedFor: self?.protectedFor ?? 0 })
+    this.hud.set({
+      alive: self?.alive ?? false,
+      health: self?.health ?? 0,
+      respawnIn: Math.ceil(self?.respawnIn ?? 0),
+      protectedFor: self?.protectedFor ?? 0,
+      money: self?.money ?? 0,
+      armor: self?.armor ?? 0,
+      helmet: self?.helmet ?? false,
+      blind: self?.blind ?? 0,
+      canBuy: self?.canBuy ?? false,
+      economy: snapshot.settings.economy,
+      ...(self?.canBuy ? {} : { buying: false }),
+    })
   }
 
   private handle(event: GameEvent, now: number): void {
@@ -152,6 +165,15 @@ export class ClientGame {
       this.renderer.effects.tracer(muzzle, event.to)
       this.renderer.effects.impact(event.to, event.normal, event.victim !== null)
       sound.gunshot(event.weapon, event.from, listener)
+      return
+    }
+    if (event.kind === 'throw') {
+      if (event.by !== self) sound.throwSwish(null, listener)
+      return
+    }
+    if (event.kind === 'blast') {
+      this.renderer.effects.blast(event.weapon, new THREE.Vector3(...event.pos))
+      sound.blast(event.weapon, event.pos, listener)
       return
     }
     if (event.kind === 'hit') {
@@ -186,11 +208,28 @@ export class ClientGame {
     const preferences = getPreferences()
     const playing = this.active && !this.ended && (preferences.profile === 'touch' || this.controls.locked)
     const input = playing ? this.controls.sample(dt) : (this.controls.sample(dt), NEUTRAL)
+    if (input.buy && playing) this.toggleBuying()
     this.look(input)
     this.step(input, dt)
     this.flush(now)
     this.draw(dt, now, input)
     this.measure(dt, now)
+  }
+
+  toggleBuying(): void {
+    if (this.hud.get().buying) return this.closeBuying()
+    if (!this.hud.get().canBuy) return
+    this.hud.set({ buying: true })
+    this.controls.unlock()
+  }
+
+  closeBuying(): void {
+    this.hud.set({ buying: false })
+    this.controls.lock()
+  }
+
+  buy(item: Item): void {
+    this.session.act({ kind: 'buy', item })
   }
 
   private look(input: InputFrame): void {
@@ -220,7 +259,7 @@ export class ClientGame {
     const predictor = this.predictor
     if (!predictor || !this.snapshot) return
     this.accumulator = Math.min(this.accumulator + dt, STEP_SECONDS * MAX_STEPS_PER_FRAME)
-    const chosen = chooseSlot(input, predictor.sim?.arms.slot ?? 0, predictor.sim?.arms.loadout.length ?? 2)
+    const chosen = chooseSlot(input, predictor.sim?.arms.slot ?? 0, predictor.sim ? ownedSlots(predictor.sim.arms) : [true, true])
     let slot = chosen >= 0 ? chosen : this.pendingSlot
     this.pendingSlot = this.accumulator >= STEP_SECONDS ? -1 : slot
     // A frame shorter than a step runs none: its taps wait for the next step instead of vanishing.
@@ -274,7 +313,7 @@ export class ClientGame {
     const others = this.others(this.renderTime())
     this.correction.multiplyScalar(Math.exp(-CORRECTION_DECAY * dt))
     let eye: Vec3
-    let viewModel = null
+    let viewModel: ViewModelState | null = null
     let [yaw, pitch] = [this.yaw, this.pitch]
     if (sim) {
       const targetHeight = sim.body.crouched ? 1.05 : 1.62
@@ -294,11 +333,17 @@ export class ClientGame {
         speed,
         onGround: sim.body.onGround,
         turn: input.turn,
+        scopedFov: arms.scoped && weapon.scope ? (weapon.scope.fov * 180) / Math.PI : null,
       }
       this.footsteps(this.selfId ?? '', sim.body.pos, speed, null)
       this.deathEye = eye
       const spread = spreadOf(weapon, { speed: speed / RUN_SPEED, airborne: !sim.body.onGround, crouched: sim.body.crouched })
+      const scoped = arms.scoped && weapon.scope !== null
       this.hud.set({
+        scoped,
+        scopeFov: weapon.scope?.fov ?? 0,
+        loadout: arms.loadout,
+        slot: arms.slot,
         weapon: weapon.id,
         ammo: arms.ammo[arms.slot]!,
         reserve: arms.reserve[arms.slot]!,
@@ -312,15 +357,18 @@ export class ClientGame {
     }
     others.forEach((view) => this.footsteps(view.id, view.pos, view.speed, view.pos))
     const listener = eye
+    const scopedFov = (viewModel as ViewModelState | null)?.scopedFov ?? null
     sound.listen(listener, direction(yaw, pitch))
     this.renderer.render({
       dt,
       eye,
       yaw,
       pitch,
-      fov: getPreferences().fov,
+      fov: scopedFov ?? getPreferences().fov,
       others: others.map((view) => ({ view, color: this.colors.get(view.id) ?? '#ffffff' })),
       viewModel,
+      grenades: this.snapshot?.grenades ?? [],
+      smokes: this.snapshot?.smokes ?? [],
     })
     this.killFeed = this.killFeed.filter((entry) => now - entry.at < KILL_FEED_SECONDS)
     this.damage = this.damage.filter((mark) => now - mark.at < DAMAGE_MARK_SECONDS)

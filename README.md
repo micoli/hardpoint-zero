@@ -4,7 +4,7 @@
 
 Open-source tactical first-person shooter in the browser. No game server: the host's browser runs the game and the others connect peer-to-peer with a code, a link or a QR code. It plays with a mouse, a trackpad or a touch screen.
 
-Work in progress: free-for-all deathmatch on Saltworks with a rifle and a pistol, client prediction, lag compensation and host migration, up to 10 players or bots at three difficulties. Bomb defusal, hostage rescue, capture the flag, the map editor and skins come next; see [docs/spec.md](docs/spec.md).
+Work in progress: free-for-all deathmatch on Saltworks with twelve weapons, three grenades, armor and an optional economy, client prediction, lag compensation and host migration, up to 10 players or bots at three difficulties. Bomb defusal, hostage rescue, capture the flag, the map editor and skins come next; see [docs/spec.md](docs/spec.md).
 
 ## Controls
 
