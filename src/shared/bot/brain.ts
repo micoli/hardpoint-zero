@@ -4,7 +4,7 @@ import type { PlayerSim } from '../core/player'
 import type { BotDifficulty } from '../core/settings'
 import { distance, type Vec3 } from '../core/vec'
 import { SLOT, usableSlot, weaponOf } from '../core/weapons'
-import { smokeBlocks, type Smoke } from '../core/grenades'
+import { FRAG_RADIUS, landingOf, launch, smokeBlocks, type Smoke } from '../core/grenades'
 import { solidsOf, type GameMap } from '../map/map'
 import { raycast } from '../physics/box'
 import { findPath, navGridOf, nearestNode, type NavGrid, type NavNode } from './navGrid'
@@ -59,6 +59,10 @@ const STUCK_CHECK = 1
 const STUCK_DISTANCE = 0.4
 const REPATH_DELAY = 0.5
 const TAP_PAUSE = 0.3
+// A bot keeps moving during the fuse: far enough to leave the blast behind it, even running towards it.
+const FRAG_MIN_RANGE = 17
+// Seconds before checking again whether a grenade can be thrown safely.
+const RETHROW_DELAY = 0.5
 const TARGET_RADIUS = 0.28
 
 const cores = new WeakMap<NavGrid, NavNode[]>()
@@ -146,9 +150,15 @@ export class Brain {
 
   // The slot of a grenade worth throwing at something this far, or -1; smoke is only for cover.
   private grenadeFor(arms: PlayerSim['arms'], range: number): number {
-    if (arms.loadout[SLOT.frag] && range > 9 && range < 26) return SLOT.frag
+    if (arms.loadout[SLOT.frag] && range > FRAG_MIN_RANGE && range < 26) return SLOT.frag
     if (arms.loadout[SLOT.flash] && range > 7 && range < 30) return SLOT.flash
     return -1
+  }
+
+  // A grenade thrown now that bounces back off low cover would catch its thrower.
+  private fragLandsNearby({ map, sim }: BotSenses, eye: Vec3): boolean {
+    const thrown = launch(0, 'frag', '', eye, this.yaw, this.pitch, sim.body.vel)
+    return distance(landingOf(thrown, map), eye) < FRAG_RADIUS + 3
   }
 
   // Shot from somewhere: the bot turns to look there.
@@ -195,12 +205,17 @@ export class Brain {
       const ready = this.seenFor >= this.skill.reaction && off < tolerance + this.skill.aimError * settle
       const grenade = this.grenadeFor(arms, range)
       if (weapon.slot < SLOT.frag && grenade >= 0 && this.seenFor > 0.4 && this.grenadeIn === 0) {
-        slot = grenade
-        this.grenadeIn = 6 + this.random() * 8
+        if (grenade === SLOT.frag && this.fragLandsNearby(senses, eye)) this.grenadeIn = RETHROW_DELAY
+        else {
+          slot = grenade
+          this.grenadeIn = 6 + this.random() * 8
+        }
       }
       this.pauseIn = Math.max(0, this.pauseIn - dt)
       if (ready && range > 10 && arms.burst >= this.skill.burst) this.pauseIn = TAP_PAUSE
-      const shooting = ready && this.pauseIn === 0 && ammo > 0 && arms.reload === 0
+      const unsafeThrow = weapon.slot === SLOT.frag && this.fragLandsNearby(senses, eye)
+      if (unsafeThrow) slot = usableSlot(arms)
+      const shooting = ready && !unsafeThrow && this.pauseIn === 0 && ammo > 0 && arms.reload === 0
       // A semi-automatic weapon needs the trigger let go between shots.
       if (shooting && (weapon.automatic || !this.fired)) buttons |= BUTTONS.fire
       this.fired = (buttons & BUTTONS.fire) !== 0

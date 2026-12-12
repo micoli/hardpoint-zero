@@ -79,6 +79,13 @@ export const stepGrenade = (grenade: Grenade, map: GameMap, dt: number): Grenade
   return { ...grenade, pos, vel, fuse: grenade.fuse - dt }
 }
 
+// Where a grenade ends up when its fuse runs out.
+export const landingOf = (grenade: Grenade, map: GameMap, dt = 1 / 60): Vec3 => {
+  let current = grenade
+  while (current.fuse > 0 && !isLost(current)) current = stepGrenade(current, map, dt)
+  return current.pos
+}
+
 export const isLost = (grenade: Grenade) => grenade.pos[1] < -20 || FUSE_SECONDS[grenade.weapon] - grenade.fuse > MAX_AGE
 
 // Whether the segment from one point to another passes through a cloud of smoke.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mapOf } from '../map/map'
-import { FUSE_SECONDS, launch, smokeBlocks, stepGrenade } from './grenades'
+import { FUSE_SECONDS, landingOf, launch, smokeBlocks, stepGrenade } from './grenades'
 import type { Vec3 } from './vec'
 
 const map = mapOf('saltworks')
@@ -13,7 +13,7 @@ const fly = (grenade: ReturnType<typeof launch>, seconds: number) => {
 
 describe('grenades', () => {
   it('fall to the ground and come to rest', () => {
-    const grenade = fly({ ...launch(1, 'frag', 'a', [10, 1.5, 10], 0, 0, [0, 0, 0]), vel: [0, 0, 0] }, 3)
+    const grenade = fly({ ...launch(1, 'frag', 'a', [0, 1.5, 0], 0, 0, [0, 0, 0]), vel: [0, 0, 0] }, 3)
     expect(grenade.pos[1]).toBeGreaterThan(0)
     expect(grenade.pos[1]).toBeLessThan(0.2)
     expect(Math.hypot(...grenade.vel)).toBe(0)
@@ -24,6 +24,12 @@ describe('grenades', () => {
     const after = fly(start, 0.5)
     expect(after.pos[2]).toBeLessThan(start.pos[2] - 3)
     expect(after.fuse).toBeCloseTo(FUSE_SECONDS.flash - 0.5, 1)
+  })
+
+  it('are predicted to bounce back to the thrower from a wall right in front', () => {
+    const eye: Vec3 = [0, 1.5, 28.5]
+    const landing = landingOf(launch(1, 'frag', 'a', eye, Math.PI, 0, [0, 0, 0]), map)
+    expect(Math.hypot(landing[0] - eye[0], landing[2] - eye[2])).toBeLessThan(7)
   })
 
   it('bounce off a wall instead of crossing it', () => {
