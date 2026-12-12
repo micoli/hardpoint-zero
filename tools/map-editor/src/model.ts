@@ -3,12 +3,12 @@ import type { Vec3 } from '../../../src/shared/core/vec'
 import { MATERIALS, MODES, propBox, type GameMap, type GameMode, type Material } from '../../../src/shared/map/map'
 import { PROPS, type PropModel } from '../../../src/shared/map/props'
 
-export const TOOLS = ['select', 'block', 'prop', 'spawn', 'site', 'hostage', 'flag'] as const
+export const TOOLS = ['select', 'block', 'prop', 'spawn', 'site', 'rescue', 'hostage', 'flag'] as const
 
 export type Tool = (typeof TOOLS)[number]
 
 export type Pick =
-  | { kind: 'block' | 'prop' | 'spawn' | 'site' | 'hostage'; index: number }
+  | { kind: 'block' | 'prop' | 'spawn' | 'site' | 'rescue' | 'hostage'; index: number }
   | { kind: 'flag'; team: Team }
 
 export interface Field {
@@ -50,6 +50,7 @@ export const positionOf = (map: GameMap, pick: Pick): Vec3 => {
   if (pick.kind === 'prop') return map.props[pick.index]!.at
   if (pick.kind === 'spawn') return map.spawns[pick.index]!.at
   if (pick.kind === 'site') return map.sites![pick.index]!.at
+  if (pick.kind === 'rescue') return map.rescueZones![pick.index]!.at
   return map.hostages![pick.index]!
 }
 
@@ -61,6 +62,8 @@ export const pickAt = (map: GameMap, x: number, z: number): Pick | null => {
   if (hostage >= 0) return { kind: 'hostage', index: hostage }
   const site = map.sites?.findIndex(({ at }) => near(at)) ?? -1
   if (site >= 0) return { kind: 'site', index: site }
+  const rescue = map.rescueZones?.findIndex(({ at }) => near(at)) ?? -1
+  if (rescue >= 0) return { kind: 'rescue', index: rescue }
   const spawn = map.spawns.findIndex(({ at }) => near(at))
   if (spawn >= 0) return { kind: 'spawn', index: spawn }
   const prop = map.props.findIndex((spot) => {
@@ -94,8 +97,10 @@ export const remove = (map: GameMap, pick: Pick): void => {
   else if (pick.kind === 'prop') map.props.splice(pick.index, 1)
   else if (pick.kind === 'spawn') map.spawns.splice(pick.index, 1)
   else if (pick.kind === 'site') map.sites!.splice(pick.index, 1)
+  else if (pick.kind === 'rescue') map.rescueZones!.splice(pick.index, 1)
   else map.hostages!.splice(pick.index, 1)
   if (map.sites?.length === 0) delete map.sites
+  if (map.rescueZones?.length === 0) delete map.rescueZones
   if (map.hostages?.length === 0) delete map.hostages
   if (map.flags && Object.keys(map.flags).length === 0) delete map.flags
 }
@@ -131,6 +136,12 @@ export const addSite = (map: GameMap, x: number, z: number, y = 0): Pick => {
   const id = String.fromCharCode(65 + sites.length)
   sites.push({ id, at: [x, y, z], radius: 4 })
   return { kind: 'site', index: sites.length - 1 }
+}
+
+export const addRescueZone = (map: GameMap, x: number, z: number, y = 0): Pick => {
+  const zones = (map.rescueZones ??= [])
+  zones.push({ id: `R${zones.length + 1}`, at: [x, y, z], radius: 3 })
+  return { kind: 'rescue', index: zones.length - 1 }
 }
 
 export const addHostage = (map: GameMap, x: number, z: number, y = 0): Pick => {
@@ -179,8 +190,8 @@ export const fieldsOf = (map: GameMap, pick: Pick): Field[] => {
       { label: 'team', value: spawn.team ?? 'none', choices: ['none', ...TEAMS], set: (value) => (value === 'none' ? delete spawn.team : (spawn.team = value as Team)) },
     ]
   }
-  if (pick.kind === 'site') {
-    const site = map.sites![pick.index]!
+  if (pick.kind === 'site' || pick.kind === 'rescue') {
+    const site = pick.kind === 'site' ? map.sites![pick.index]! : map.rescueZones![pick.index]!
     return [{ label: 'id', value: site.id, set: (value) => value.trim() && (site.id = value.trim().slice(0, 2)) }, ...coordinates(site.at), numeric('radius', () => site.radius, (value) => value > 0 && (site.radius = value))]
   }
   return coordinates(positionOf(map, pick))

@@ -80,6 +80,15 @@ export class MapCanvas {
       c.stroke()
       this.label(id, x, y, '#f2b134')
     })
+    map.rescueZones?.forEach(({ id, at, radius }, index) => {
+      const [x, y] = this.toScreen(at[0], at[2])
+      c.strokeStyle = selection?.kind === 'rescue' && selection.index === index ? '#fff' : '#4fd18b'
+      c.lineWidth = 2
+      c.beginPath()
+      c.arc(x, y, radius * this.scale, 0, Math.PI * 2)
+      c.stroke()
+      this.label(id, x, y, '#4fd18b')
+    })
     map.hostages?.forEach((at, index) => this.marker(at, '#e8e8e8', 'H', selection?.kind === 'hostage' && selection.index === index))
     Object.entries(map.flags ?? {}).forEach(([team, at]) => this.marker(at, TEAM_COLORS[team as 'vanguard' | 'syndicate'], 'F', selection?.kind === 'flag' && selection.team === team))
     map.spawns.forEach(({ at, yaw, team }, index) => this.spawn(at, yaw, team ? TEAM_COLORS[team] : '#cfd3da', selection?.kind === 'spawn' && selection.index === index))

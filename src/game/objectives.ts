@@ -5,16 +5,17 @@ import type { GameMap } from '../shared/map/map'
 import { softTexture } from './softTexture'
 
 const SITE_COLOR = 0xf2b134
+const RESCUE_COLOR = 0x4fd18b
 const BOMB_LIGHT = 0xff3b2e
 
-const letterTexture = (letter: string) => {
+const letterTexture = (letter: string, color: number) => {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 128
   const context = canvas.getContext('2d')!
   context.font = 'bold 100px sans-serif'
   context.textAlign = 'center'
   context.textBaseline = 'middle'
-  context.fillStyle = '#f2b134'
+  context.fillStyle = `#${color.toString(16)}`
   context.strokeStyle = '#1b1a17'
   context.lineWidth = 8
   context.strokeText(letter, 64, 70)
@@ -26,6 +27,7 @@ const letterTexture = (letter: string) => {
 export class Objectives {
   readonly group = new THREE.Group()
   private readonly sites = new THREE.Group()
+  private readonly zones = new THREE.Group()
   private readonly bomb: THREE.Group
   private readonly light: THREE.Sprite
   private readonly disposables: { dispose: () => void }[] = []
@@ -38,34 +40,41 @@ export class Objectives {
     this.light.scale.setScalar(0.9)
     this.bomb.add(this.light)
     this.bomb.visible = false
-    this.group.add(this.sites, this.bomb)
+    this.group.add(this.sites, this.zones, this.bomb)
   }
 
   setMap(map: GameMap): void {
     this.sites.clear()
+    this.zones.clear()
     this.disposables.splice(0).forEach((item) => item.dispose())
-    ;(map.sites ?? []).forEach(({ id, at, radius }) => {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(radius - 0.2, radius, 48), new THREE.MeshBasicMaterial({ color: SITE_COLOR, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }))
+    this.mark(this.sites, map.sites ?? [], SITE_COLOR)
+    this.mark(this.zones, map.rescueZones ?? [], RESCUE_COLOR)
+  }
+
+  private mark(parent: THREE.Group, areas: GameMap['sites'] & object, color: number): void {
+    areas.forEach(({ id, at, radius }) => {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(radius - 0.2, radius, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }))
       ring.rotation.x = -Math.PI / 2
       ring.position.set(at[0], at[1] + 0.06, at[2])
       const wall = new THREE.Mesh(
         new THREE.CylinderGeometry(radius, radius, 3, 32, 1, true),
-        new THREE.MeshBasicMaterial({ color: SITE_COLOR, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }),
       )
       wall.position.set(at[0], at[1] + 1.5, at[2])
-      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: letterTexture(id), transparent: true, depthTest: false }))
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: letterTexture(id, color), transparent: true, depthTest: false }))
       label.position.set(at[0], at[1] + 3.6, at[2])
       label.scale.setScalar(2.4)
-      this.sites.add(ring, wall, label)
+      parent.add(ring, wall, label)
       this.disposables.push(ring.geometry, ring.material, wall.geometry, wall.material, label.material, label.material.map!)
     })
   }
 
   update(objective: ObjectiveView | null, time: number): void {
     this.sites.visible = objective?.kind === 'bomb'
+    this.zones.visible = objective?.kind === 'hostage'
     const showing = objective?.kind === 'bomb' && (objective.state === 'dropped' || objective.state === 'planted')
     this.bomb.visible = showing
-    if (!showing) return
+    if (objective?.kind !== 'bomb' || !showing) return
     this.bomb.position.set(...objective.pos)
     const planted = objective.state === 'planted'
     const rate = planted ? 2 + (40 - objective.fuse) / 4 : 1

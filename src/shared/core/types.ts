@@ -1,4 +1,5 @@
 import type { BombState } from './bomb'
+import type { HostageState } from './hostages'
 import type { PlayerSim } from './player'
 import type { Settings } from './settings'
 import type { Vec3 } from './vec'
@@ -30,6 +31,8 @@ export interface PlayerView {
   weapon: WeaponId
   // Horizontal speed, for the walking animation and footsteps.
   speed: number
+  // A hostage is drawn like a player, unarmed.
+  hostage?: boolean
 }
 
 export interface SelfState {
@@ -76,7 +79,16 @@ export interface RoundView {
   reason: RoundReason | null
 }
 
-export type ObjectiveView = { kind: 'bomb'; state: BombState; pos: Vec3; carrier: string | null; site: string | null; fuse: number }
+export interface HostageView {
+  id: number
+  state: HostageState
+  leader: string | null
+  pos: Vec3
+}
+
+export type ObjectiveView =
+  | { kind: 'bomb'; state: BombState; pos: Vec3; carrier: string | null; site: string | null; fuse: number }
+  | { kind: 'hostage'; hostages: HostageView[] }
 
 export type GameEvent = { id: number } & (
   | { kind: 'shot'; by: string; weapon: WeaponId; from: Vec3; to: Vec3; normal: Vec3 | null; victim: string | null }
@@ -86,6 +98,7 @@ export type GameEvent = { id: number } & (
   | { kind: 'blast'; weapon: GrenadeId; pos: Vec3 }
   | { kind: 'throw'; by: string; weapon: GrenadeId }
   | { kind: 'bomb'; action: 'plant' | 'defuse' | 'explode' | 'drop' | 'pickup'; by: string | null; pos: Vec3 }
+  | { kind: 'hostage'; action: 'taken' | 'killed' | 'rescued'; by: string | null; pos: Vec3 }
   | { kind: 'round'; number: number; winner: Team; reason: RoundReason }
 )
 

@@ -3,7 +3,7 @@ import { MATERIALS, MODES, type GameMap, type Material } from '../../../src/shar
 import { PROPS, type PropModel } from '../../../src/shared/map/props'
 import { serializeMap } from '../../../src/shared/map/serialize'
 import { validateMap, type Finding } from '../../../src/shared/map/validate'
-import { addBlock, addFlag, addHostage, addProp, addSite, addSpawn, emptyMap, fieldsOf, mapFields, moveBy, pickAt, positionOf, remove, rotate, snap, toggleMode, TOOLS, type Field, type Pick, type Tool } from './model'
+import { addBlock, addFlag, addHostage, addProp, addRescueZone, addSite, addSpawn, emptyMap, fieldsOf, mapFields, moveBy, pickAt, positionOf, remove, rotate, snap, toggleMode, TOOLS, type Field, type Pick, type Tool } from './model'
 import { MapCanvas } from './view'
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -145,6 +145,7 @@ const place = (x: number, z: number) => {
   if (tool === 'prop') selection = addProp(map, prop, px, pz, floor)
   else if (tool === 'spawn') selection = addSpawn(map, team === 'none' ? null : team, px, pz, floor)
   else if (tool === 'site') selection = addSite(map, px, pz, floor)
+  else if (tool === 'rescue') selection = addRescueZone(map, px, pz, floor)
   else if (tool === 'hostage') selection = addHostage(map, px, pz, floor)
   else if (tool === 'flag') selection = addFlag(map, team === 'none' ? 'vanguard' : team, px, pz, floor)
   refresh()

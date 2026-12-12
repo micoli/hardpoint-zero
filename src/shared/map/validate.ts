@@ -20,7 +20,7 @@ interface Spot {
 
 const objectivesOf = (map: GameMap, mode: GameMode): Spot[] => {
   if (mode === 'bomb') return (map.sites ?? []).map(({ id, at }) => ({ label: `site ${id}`, at }))
-  if (mode === 'hostage') return (map.hostages ?? []).map((at, index) => ({ label: `hostage ${index + 1}`, at }))
+  if (mode === 'hostage') return [...(map.hostages ?? []).map((at, index) => ({ label: `hostage ${index + 1}`, at })), ...(map.rescueZones ?? []).map(({ at }, index) => ({ label: `rescue zone ${index + 1}`, at }))]
   if (mode === 'flag') return TEAMS.flatMap((team) => (map.flags?.[team] ? [{ label: `${team} flag`, at: map.flags[team]! }] : []))
   return []
 }
@@ -54,13 +54,14 @@ export const validateMap = (map: GameMap): Finding[] => {
     }
     TEAMS.forEach((team) => spawnsOf(map, team).length < 5 && error(`${mode} needs 5 ${team} spawns`))
     const objectives = objectivesOf(map, mode)
-    const needed = mode === 'bomb' ? 2 : mode === 'hostage' ? 1 : 2
-    if (objectives.length < needed) error(`${mode} needs ${needed} objective${needed > 1 ? 's' : ''}, has ${objectives.length}`)
+    const [needed, what] = mode === 'bomb' ? [2, 'sites'] : mode === 'hostage' ? [2, 'hostages and 1 rescue zone'] : [2, 'flags']
+    const enough = mode === 'hostage' ? (map.hostages?.length ?? 0) >= 2 && (map.rescueZones?.length ?? 0) >= 1 : objectives.length >= needed
+    if (!enough) error(`${mode} needs ${needed} ${what}`)
     objectives.forEach(({ label, at }) => {
       if (blocked(map, at)) error(`${label} is inside a block`)
       map.spawns.filter((spawn) => spawn.team).forEach((spawn, index) => !reaches(spawn.at, at) && error(`${label} is unreachable from spawn ${index + 1}`))
     })
-    if (mode === 'flag') return
+    if (mode !== 'bomb') return
     objectives.forEach(({ label, at }) => {
       const [vanguard, syndicate] = TEAMS.map((team) => {
         const spawns = spawnsOf(map, team)

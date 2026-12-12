@@ -45,6 +45,8 @@ export interface GameMap {
   props: PropSpot[]
   spawns: SpawnSpot[]
   sites?: Site[]
+  // Where a led hostage is rescued.
+  rescueZones?: Site[]
   hostages?: Vec3[]
   flags?: Partial<Record<Team, Vec3>>
 }

@@ -1,7 +1,7 @@
 {
   "id": "saltworks",
   "name": "Saltworks",
-  "modes": ["deathmatch", "bomb"],
+  "modes": ["deathmatch", "bomb", "hostage"],
   "sky": "#9fc4e0",
   "ground": "#c9b38a",
   "blocks": [
@@ -120,5 +120,10 @@
   "sites": [
     {"id": "A", "at": [8, 0, -12], "radius": 4},
     {"id": "B", "at": [-8, 0, 12], "radius": 4}
-  ]
+  ],
+  "rescueZones": [
+    {"id": "R1", "at": [-26, 0, -14], "radius": 3},
+    {"id": "R2", "at": [-4, 0, -27], "radius": 3}
+  ],
+  "hostages": [[24, 0, 3], [13, 0, 25], [27, 0, 16]]
 }

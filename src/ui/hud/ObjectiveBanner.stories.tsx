@@ -18,3 +18,9 @@ export const Planting: Story = { args: { hint: 'plant', progress: 0.4 } }
 export const Planted: Story = { args: { objective: { kind: 'bomb', state: 'planted', pos: [0, 0, 0], carrier: null, site: 'A', fuse: 31 }, carrying: false } }
 
 export const Defusing: Story = { args: { objective: { kind: 'bomb', state: 'planted', pos: [0, 0, 0], carrier: null, site: 'A', fuse: 31 }, carrying: false, hint: 'defuse', progress: 0.7 } }
+
+export const Hostages: Story = { args: { objective: { kind: 'hostage', hostages: [{ id: 0, state: 'free', leader: null, pos: [0, 0, 0] }, { id: 1, state: 'dead', leader: null, pos: [0, 0, 0] }] }, carrying: false } }
+
+export const FreeingHostage: Story = { args: { ...Hostages.args, hint: 'rescue', progress: 0.5 } }
+
+export const LeadingHostage: Story = { args: { ...Hostages.args, leading: true } }

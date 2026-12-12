@@ -3,6 +3,7 @@ import { BOT_NAMES } from '../bot/names'
 import { mapOf, solidsOf, type GameMap, type GameMode, type Site } from '../map/map'
 import { raycast } from '../physics/box'
 import { pressed, sanitizeCmd, type Cmd } from './cmd'
+import { follow, freshHostage, HOSTAGE_PENALTY, HOSTAGE_USE_SECONDS, stateOf, type Hostage } from './hostages'
 import { BLAST_DAMAGE, BLAST_RADIUS, DEFUSE_KIT_SECONDS, DEFUSE_SECONDS, FUSE_SECONDS, noBomb, PICKUP_RANGE, PLANT_SECONDS, USE_MAX_SPEED, USE_RANGE, type Bomb } from './bomb'
 import {
   ARMOR_ABSORPTION,
@@ -105,6 +106,7 @@ export interface WorldSave {
   round: RoundView | null
   played: number
   bomb: Bomb
+  hostages: Hostage[]
   plantSite: string | null
   revision: number
   eventSeq: number
@@ -137,6 +139,7 @@ export class World {
   // Rounds finished, to know when the sides swap.
   private played = 0
   private bomb: Bomb = noBomb()
+  private hostages: Hostage[] = []
   private plantSite: string | null = null
   host = 'host'
   // Bumped by everything that changes the outcome, so the successor is kept up to date.
@@ -319,6 +322,7 @@ export class World {
     this.played = 0
     this.round = null
     this.bomb = noBomb()
+    this.hostages = []
     this.grenades = []
     this.smokes = []
     this.assignTeams()
@@ -341,6 +345,7 @@ export class World {
     this.winnerTeam = null
     this.round = null
     this.bomb = noBomb()
+    this.hostages = []
     ;[...this.players.values()].filter((player) => !player.connected).forEach((player) => this.players.delete(player.id))
     this.grenades = []
     this.smokes = []
@@ -426,7 +431,8 @@ export class World {
             weapon: weaponOf(player.sim.arms).id,
             speed: Math.round(Math.hypot(player.sim.body.vel[0], player.sim.body.vel[2]) * 100) / 100,
           }),
-        ),
+        )
+        .concat(this.hostageViews()),
       self: self
         ? {
             sim: self.sim,
@@ -468,6 +474,7 @@ export class World {
       round: this.round && { ...this.round },
       played: this.played,
       bomb: structuredClone(this.bomb),
+      hostages: structuredClone(this.hostages),
       plantSite: this.plantSite,
       revision: this.revision,
       eventSeq: this.eventSeq,
@@ -491,6 +498,7 @@ export class World {
     world.round = save.round ?? null
     world.played = save.played ?? 0
     world.bomb = save.bomb ?? noBomb()
+    world.hostages = save.hostages ?? []
     world.plantSite = save.plantSite ?? null
     world.revision = save.revision
     world.eventSeq = save.eventSeq
@@ -616,6 +624,7 @@ export class World {
     const live = [...this.players.values()]
       .filter((player) => player.alive)
       .map((player) => ({ id: player.id, pos: player.sim.body.pos, crouched: player.sim.body.crouched }))
+      .concat(this.hostages.filter((hostage) => hostage.alive && !hostage.rescued).map((hostage) => ({ id: `hostage-${hostage.id}`, pos: hostage.pos, crouched: false })))
     const time = Math.max(this.time - MAX_REWIND_SECONDS, Math.min(this.time, view))
     const after = this.history.findIndex((frame) => frame.time >= time)
     if (after <= 0) return live
@@ -635,11 +644,25 @@ export class World {
     const result = trace(origin, direction(shot.yaw, shot.pitch), weapon.range, solidsOf(this.map), this.targetsAt(cmd.view), shooter.id)
     this.emit({ kind: 'shot', by: shooter.id, weapon: weapon.id, from: roundVec(origin), to: roundVec(result.end), normal: result.normal, victim: result.victim?.id ?? null })
     if (!result.victim) return
-    const victim = this.players.get(result.victim.id)
-    if (!victim) return
     const lost = weapon.falloff * Math.min(1, distance(origin, result.end) / weapon.range)
     const amount = Math.max(1, Math.round(weapon.damage * (1 - lost) * multiplier(result.victim.zone, weapon.id)))
-    this.damage(victim, amount, shooter, weapon.id, result.victim.zone, origin)
+    const victim = this.players.get(result.victim.id)
+    if (victim) return this.damage(victim, amount, shooter, weapon.id, result.victim.zone, origin)
+    this.hurtHostage(shooter, result.victim.id, amount, result.victim.zone, origin)
+  }
+
+  private hurtHostage(shooter: Player, id: string, amount: number, zone: Zone, from: Vec3): void {
+    const hostage = this.hostages.find((candidate) => `hostage-${candidate.id}` === id)
+    if (!hostage?.alive || hostage.rescued) return
+    hostage.health = Math.max(0, hostage.health - amount)
+    this.emit({ kind: 'hit', by: shooter.id, target: id, damage: amount, zone, from: roundVec(from) })
+    if (hostage.health > 0) return
+    hostage.alive = false
+    hostage.leader = null
+    hostage.speed = 0
+    if (this.settings.economy) shooter.money = Math.max(0, shooter.money - HOSTAGE_PENALTY)
+    this.emit({ kind: 'hostage', action: 'killed', by: shooter.id, pos: roundVec(hostage.pos) })
+    this.revision++
   }
 
   private launchGrenade(player: Player, thrown: Throw): void {
@@ -756,6 +779,7 @@ export class World {
     this.bomb = noBomb()
     this.plantSite = null
     if (this.mode === 'bomb') this.armBomb()
+    this.hostages = this.mode === 'hostage' ? this.placeHostages() : []
     this.revision++
   }
 
@@ -775,6 +799,7 @@ export class World {
       return
     }
     if (this.mode === 'bomb') this.stepBomb(dt)
+    if (this.mode === 'hostage') this.stepHostages(dt)
     const verdict = this.judge()
     if (verdict) this.finishRound(verdict.team, verdict.reason)
   }
@@ -789,6 +814,7 @@ export class World {
     const bomb = this.bomb
     if (bomb.state === 'exploded') return { team: 'vanguard', reason: 'exploded' }
     if (bomb.state === 'defused') return { team: 'syndicate', reason: 'defused' }
+    if (this.hostages.some((hostage) => hostage.rescued)) return { team: 'vanguard', reason: 'rescued' }
     if (versus && this.teamAlive('syndicate') === 0) return { team: 'vanguard', reason: 'eliminated' }
     if (versus && this.teamAlive('vanguard') === 0 && bomb.state !== 'planted') return { team: 'syndicate', reason: 'eliminated' }
     if (this.clock === 0 && bomb.state !== 'planted') return { team: 'syndicate', reason: 'time' }
@@ -889,19 +915,89 @@ export class World {
 
   private progressOf(player: Player): number {
     if (this.round?.stage !== 'live' || player.useFor <= 0) return 0
+    if (this.mode === 'hostage') return Math.min(1, player.useFor / HOSTAGE_USE_SECONDS)
     const total = this.bomb.state === 'planted' ? (player.defuser ? DEFUSE_KIT_SECONDS : DEFUSE_SECONDS) : PLANT_SECONDS
     return Math.min(1, player.useFor / total)
   }
 
   private objectiveView(): ObjectiveView | null {
+    if (this.mode === 'hostage' && this.round) return { kind: 'hostage', hostages: this.hostages.map((hostage) => ({ id: hostage.id, state: stateOf(hostage), leader: hostage.leader, pos: roundVec(hostage.pos) })) }
     if (this.mode !== 'bomb' || !this.round) return null
     const { state, pos, carrier, site, fuse } = this.bomb
     return { kind: 'bomb', state, pos: roundVec(pos), carrier, site, fuse: Math.ceil(fuse) }
   }
 
+  private placeHostages(): Hostage[] {
+    const spots = [...(this.map.hostages ?? [])].sort(() => this.random() - 0.5)
+    const count = Math.min(spots.length, 2 + Math.floor(this.random() * 3))
+    return spots.slice(0, count).map((spot, index) => freshHostage(index, spot, this.random() * Math.PI * 2 - Math.PI))
+  }
+
+  private hostageViews(): PlayerView[] {
+    return this.hostages
+      .filter((hostage) => hostage.alive && !hostage.rescued)
+      .map((hostage) => ({ id: `hostage-${hostage.id}`, pos: roundVec(hostage.pos), yaw: Math.round(hostage.yaw * 1000) / 1000, pitch: 0, crouched: false, alive: true, weapon: 'knife', speed: Math.round(hostage.speed * 100) / 100, hostage: true }))
+  }
+
+  private stepHostages(dt: number): void {
+    const zones = this.map.rescueZones ?? []
+    this.hostages.forEach((hostage) => {
+      if (!hostage.alive || hostage.rescued) return
+      const leader = hostage.leader ? this.players.get(hostage.leader) : undefined
+      if (hostage.leader && !leader?.alive) {
+        hostage.leader = null
+        hostage.trail = []
+        hostage.speed = 0
+      }
+      if (leader?.alive && hostage.leader) follow(hostage, leader.sim.body.pos, dt)
+      if (!hostage.leader || !zones.some(({ at, radius }) => Math.hypot(at[0] - hostage.pos[0], at[2] - hostage.pos[2]) <= radius)) return
+      hostage.rescued = true
+      hostage.leader = null
+      this.emit({ kind: 'hostage', action: 'rescued', by: leader?.id ?? null, pos: roundVec(hostage.pos) })
+      this.revision++
+    })
+    this.roster().forEach((player) => {
+      const free = this.hostages.find((hostage) => hostage.alive && !hostage.rescued && !hostage.leader && distance(hostage.pos, player.sim.body.pos) <= USE_RANGE)
+      if (!player.alive || player.team !== 'vanguard' || !player.using || !still(player) || !free) return void (player.useFor = 0)
+      player.useFor += dt
+      if (player.useFor < HOSTAGE_USE_SECONDS) return
+      free.leader = player.id
+      free.trail = []
+      player.useFor = 0
+      this.emit({ kind: 'hostage', action: 'taken', by: player.id, pos: roundVec(free.pos) })
+      this.revision++
+    })
+  }
+
+  private hostageMission(player: Player): Mission | null {
+    const live = this.hostages.filter((hostage) => hostage.alive && !hostage.rescued)
+    const zones = this.map.rescueZones ?? []
+    const nearestZone = (from: Vec3) => [...zones].sort((a, b) => distance(a.at, from) - distance(b.at, from))[0]
+    const pos = player.sim.body.pos
+    if (player.team === 'vanguard') {
+      const led = live.find((hostage) => hostage.leader === player.id)
+      if (led) {
+        const zone = nearestZone(led.pos)
+        return zone ? { goal: zone.at, radius: 1.5, hold: false } : null
+      }
+      const free = live.filter((hostage) => !hostage.leader).sort((a, b) => distance(a.pos, pos) - distance(b.pos, pos))[0]
+      if (free) return { goal: free.pos, radius: 1.2, hold: true }
+      const zone = nearestZone(pos)
+      return zone ? { goal: zone.at, radius: 8, hold: false } : null
+    }
+    if (live.some((hostage) => hostage.leader)) {
+      const zone = nearestZone(pos)
+      return zone ? { goal: zone.at, radius: 6, hold: false } : null
+    }
+    const guarded = live[this.roster().indexOf(player) % Math.max(1, live.length)]
+    return guarded ? { goal: guarded.pos, radius: 5, hold: false } : null
+  }
+
   // What a bot is meant to do besides fighting.
   private missionFor(player: Player): Mission | null {
-    if (this.mode !== 'bomb' || this.round?.stage !== 'live' || !player.team) return null
+    if (this.round?.stage !== 'live' || !player.team) return null
+    if (this.mode === 'hostage') return this.hostageMission(player)
+    if (this.mode !== 'bomb') return null
     const sites = this.map.sites ?? []
     const bomb = this.bomb
     const site = sites.find(({ id }) => id === this.plantSite) ?? sites[0]
