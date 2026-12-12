@@ -15,6 +15,11 @@ vi.mock('./ticker', () => ({
   },
 }))
 
+vi.mock('./replicaPacking', () => ({
+  packReplica: (replica: unknown) => Promise.resolve(JSON.stringify(replica)),
+  unpackReplica: (packed: string) => Promise.resolve(JSON.parse(packed)),
+}))
+
 const flush = () => {
   vi.runAllTimers()
   ticks.forEach((tick) => tick())
