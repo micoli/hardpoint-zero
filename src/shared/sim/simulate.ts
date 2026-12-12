@@ -86,7 +86,7 @@ export const simulate = (setup: MatchSetup): MatchRecord => {
       if (event.kind !== 'kill' || world.phase === 'lobby') return
       anchors.delete(event.victim)
       if (event.killer && event.killer !== event.victim) record.kills++
-      else record.accidents++
+      else if (!event.killer && !event.zone) record.accidents++
     })
     world.roster().forEach((player) => {
       if (!player.alive) return
