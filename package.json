@@ -5,8 +5,9 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && tsc --noEmit -p tools/models && tsc --noEmit -p tools/glb-viewer && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p tools/models && tsc --noEmit -p tools/glb-viewer && tsc --noEmit -p tools/map-editor && vite build",
     "glb-viewer": "vite --config tools/glb-viewer/vite.config.ts",
+    "map-editor": "vite --config tools/map-editor/vite.config.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "models": "node tools/models/main.ts",

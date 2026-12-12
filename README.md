@@ -4,7 +4,7 @@
 
 Open-source tactical first-person shooter in the browser. No game server: the host's browser runs the game and the others connect peer-to-peer with a code, a link or a QR code. It plays with a mouse, a trackpad or a touch screen.
 
-Work in progress: free-for-all deathmatch and round-based bomb defusal on Saltworks with twelve weapons, three grenades, armor and an optional economy, client prediction, lag compensation and host migration, up to 10 players or bots at three difficulties. Hostage rescue, capture the flag, the map editor and skins come next; see [docs/spec.md](docs/spec.md).
+Work in progress: free-for-all deathmatch and round-based bomb defusal on Saltworks with twelve weapons, three grenades, armor and an optional economy, client prediction, lag compensation and host migration, up to 10 players or bots at three difficulties. Hostage rescue, capture the flag, skins come next (the map editor is in `tools/map-editor`); see [docs/spec.md](docs/spec.md).
 
 ## Controls
 
@@ -43,6 +43,7 @@ The servers can also run as [pitchfork](https://pitchfork.jdx.dev) daemons (see 
 | Game | http://localhost:5180/ | `pitchfork start hz/dev` |
 | Game on the local network | https://localhost:4183/ | `pitchfork start hz/lan` |
 | GLB viewer | http://localhost:5192/ | `pitchfork start hz/glb-viewer` |
+| Map editor | http://localhost:5194/ | `pitchfork start hz/map-editor` (or `npm run map-editor`) |
 | Storybook | http://localhost:6016/ | `pitchfork start hz/storybook` |
 
 ## Models

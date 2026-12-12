@@ -58,6 +58,10 @@ _Avoid_: Game type, ruleset
 What a player earns during a round-based match and spends in the buy menu.
 _Avoid_: Cash, credits, gold
 
+**Map editor**:
+The separate tool that draws maps and writes them as JSON files of the game; it refuses to save a map whose objectives cannot be reached or stand inside a block.
+_Avoid_: Level editor, builder
+
 **Bomb**:
 The charge Vanguard carries, plants on a bomb site and Syndicate defuses.
 _Avoid_: C4, explosive

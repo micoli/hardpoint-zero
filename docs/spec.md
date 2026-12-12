@@ -72,7 +72,7 @@ Team-based first-person shooter in the browser, host-authoritative and peer-to-p
 2. Bots.
 3. Full arsenal and economy (done): 12 weapons in 6 slots (primary, secondary, knife, one grenade each of explosive, blinding and smoke), a sniper scope, vest and helmet, buy menu (`B`) near the spawn for 20 s after a respawn, optional economy (kill rewards, loadout reset on death) or free loadout kept between lives. Bots buy and throw grenades.
 4. Bomb defusal (done): two teams on team spawns, rounds with swapped sides after the first half, the bomb carried, dropped, planted on a site (`F`, 3 s), exploding after 40 s or defused (10 s, 5 s with a kit, 400 bought by the defenders), win and loss bonuses with the economy, bots that carry, plant, guard and defuse, `validateMap` for the map editor.
-5. Map editor.
+5. Map editor (done): `npm run map-editor`, a top-down editor on port 5194 that reads and writes the maps folder in place (blocks, props, spawns by team, bomb sites, hostages, flags, declared modes), undo, validation on save; every JSON file of the folder is a map.
 6. Hostage rescue.
 7. Capture the flag.
 8. Skins and content.
