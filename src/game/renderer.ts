@@ -36,17 +36,19 @@ interface Assets {
   weapons: Record<WeaponId, GLTF>
   firstPerson: Record<WeaponId, GLTF>
   bomb: GLTF
+  flag: GLTF
 }
 
 const loadAssets = async (): Promise<Assets> => {
-  const [character, bomb, ...models] = await Promise.all([
+  const [character, bomb, flag, ...models] = await Promise.all([
     loadModel('characters/soldier'),
     loadModel('objectives/bomb'),
+    loadModel('objectives/flag'),
     ...WEAPON_IDS.map((id) => loadModel(`weapons/${id}`)),
     ...WEAPON_IDS.map((id) => loadModel(`weapons/fp-${id}`)),
   ])
   const byWeapon = (offset: number) => Object.fromEntries(WEAPON_IDS.map((id, i) => [id, models[offset + i]!])) as Record<WeaponId, GLTF>
-  return { character, bomb, weapons: byWeapon(0), firstPerson: byWeapon(WEAPON_IDS.length) }
+  return { character, bomb, flag, weapons: byWeapon(0), firstPerson: byWeapon(WEAPON_IDS.length) }
 }
 
 export class GameRenderer {
@@ -101,7 +103,7 @@ export class GameRenderer {
       this.assets = assets
       this.projectiles = new Projectiles(assets.weapons)
       this.scene.add(this.projectiles.group)
-      this.objectives = new Objectives(assets.bomb)
+      this.objectives = new Objectives(assets.bomb, assets.flag)
       if (this.mapView) this.objectives.setMap(this.mapView.map)
       this.scene.add(this.objectives.group)
       this.viewModel = new ViewModel(assets.firstPerson, this.selfColor)

@@ -24,3 +24,7 @@ export const Hostages: Story = { args: { objective: { kind: 'hostage', hostages:
 export const FreeingHostage: Story = { args: { ...Hostages.args, hint: 'rescue', progress: 0.5 } }
 
 export const LeadingHostage: Story = { args: { ...Hostages.args, leading: true } }
+
+export const FlagCarried: Story = { args: { objective: { kind: 'flag', flags: [{ team: 'vanguard', state: 'home', carrier: null, pos: [0, 0, 0] }, { team: 'syndicate', state: 'carried', carrier: 'a', pos: [0, 0, 0] }] }, team: 'vanguard', carrying: true } }
+
+export const FlagLost: Story = { args: { objective: { kind: 'flag', flags: [{ team: 'vanguard', state: 'carried', carrier: 'b', pos: [0, 0, 0] }, { team: 'syndicate', state: 'home', carrier: null, pos: [0, 0, 0] }] }, team: 'vanguard', carrying: false } }

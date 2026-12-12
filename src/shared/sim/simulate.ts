@@ -82,6 +82,7 @@ export const simulate = (setup: MatchSetup): MatchRecord => {
       if (event.kind === 'bomb' && event.action === 'defuse') record.objectives.defuses++
       if (event.kind === 'bomb' && event.action === 'explode') record.objectives.explosions++
       if (event.kind === 'hostage' && event.action === 'rescued') record.objectives.rescues++
+      if (event.kind === 'flag' && event.action === 'captured') record.objectives.captures++
       if (event.kind !== 'kill' || world.phase === 'lobby') return
       anchors.delete(event.victim)
       if (event.killer && event.killer !== event.victim) record.kills++

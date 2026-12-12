@@ -37,7 +37,7 @@ export const Hud = ({ store, phase, clock, match, roster, selfId }: Props) => {
   return (
     <div className="hud">
       <MatchClock phase={phase} clock={clock} roster={roster} selfId={selfId} match={match} />
-      <ObjectiveBanner objective={match.objective} carrying={hud.carrying} hint={hud.hint} progress={hud.progress} leading={match.objective?.kind === 'hostage' && match.objective.hostages.some((hostage) => hostage.leader === selfId)} />
+      <ObjectiveBanner objective={match.objective} carrying={hud.carrying} hint={hud.hint} progress={hud.progress} team={hud.team} leading={match.objective?.kind === 'hostage' && match.objective.hostages.some((hostage) => hostage.leader === selfId)} />
       <RoundResult round={match.round} />
       <FlashOverlay seconds={hud.blind} />
       <KillFeed entries={hud.killFeed} roster={roster} selfId={selfId} />

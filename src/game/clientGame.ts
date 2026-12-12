@@ -198,6 +198,12 @@ export class ClientGame {
       else sound.objectiveCue(event.pos, listener)
       return
     }
+    if (event.kind === 'flag') {
+      const mine = event.team !== this.snapshot?.self?.team
+      if (event.action === 'captured') sound.roundChime(mine)
+      else sound.objectiveCue(event.pos, listener)
+      return
+    }
     if (event.kind === 'round') {
       sound.roundChime(event.winner === this.snapshot?.self?.team)
       return

@@ -3,6 +3,7 @@ import { BOT_NAMES } from '../bot/names'
 import { mapOf, solidsOf, type GameMap, type GameMode, type Site } from '../map/map'
 import { raycast } from '../physics/box'
 import { pressed, sanitizeCmd, type Cmd } from './cmd'
+import { CAPTURE_LIMIT, FLAG_RESPAWN_SECONDS, FLAG_RETURN_SECONDS, FLAG_TOUCH_RANGE, freshFlag, sendHome, stateOf as flagStateOf, type Flag } from './flags'
 import { follow, freshHostage, HOSTAGE_PENALTY, HOSTAGE_USE_SECONDS, stateOf, type Hostage } from './hostages'
 import { BLAST_DAMAGE, BLAST_RADIUS, DEFUSE_KIT_SECONDS, DEFUSE_SECONDS, FUSE_SECONDS, noBomb, PICKUP_RANGE, PLANT_SECONDS, USE_MAX_SPEED, USE_RANGE, type Bomb } from './bomb'
 import {
@@ -107,6 +108,7 @@ export interface WorldSave {
   played: number
   bomb: Bomb
   hostages: Hostage[]
+  flags: Flag[]
   plantSite: string | null
   revision: number
   eventSeq: number
@@ -140,6 +142,7 @@ export class World {
   private played = 0
   private bomb: Bomb = noBomb()
   private hostages: Hostage[] = []
+  private flags: Flag[] = []
   private plantSite: string | null = null
   host = 'host'
   // Bumped by everything that changes the outcome, so the successor is kept up to date.
@@ -274,6 +277,7 @@ export class World {
     if (!player) return
     if (this.phase === 'lobby') this.players.delete(id)
     this.dropBomb(player)
+    this.dropFlag(player)
     player.connected = false
     player.alive = false
     this.syncBots()
@@ -294,6 +298,7 @@ export class World {
     this.players.forEach((player) => {
       if (player.id === id || player.bot) return
       this.dropBomb(player)
+      this.dropFlag(player)
       player.connected = false
       player.alive = false
     })
@@ -323,6 +328,7 @@ export class World {
     this.round = null
     this.bomb = noBomb()
     this.hostages = []
+    this.flags = this.mode === 'flag' ? this.placeFlags() : []
     this.grenades = []
     this.smokes = []
     this.assignTeams()
@@ -346,6 +352,7 @@ export class World {
     this.round = null
     this.bomb = noBomb()
     this.hostages = []
+    this.flags = []
     ;[...this.players.values()].filter((player) => !player.connected).forEach((player) => this.players.delete(player.id))
     this.grenades = []
     this.smokes = []
@@ -395,7 +402,8 @@ export class World {
     if (this.phase === 'playing' && this.round) this.stepRound(dt)
     else if (this.phase === 'playing') {
       this.clock = Math.max(0, this.clock - dt)
-      if (this.clock === 0) this.end(this.leader())
+      if (this.mode === 'flag') this.stepFlags(dt)
+      if (this.clock === 0 && this.phase === 'playing') this.timeUp()
     }
     this.record()
   }
@@ -447,7 +455,7 @@ export class World {
             canBuy: self.alive && this.canBuy(self),
             team: self.team,
             defuser: self.defuser,
-            carrying: this.bomb.state === 'carried' && this.bomb.carrier === self.id,
+            carrying: (this.bomb.state === 'carried' && this.bomb.carrier === self.id) || this.flags.some((flag) => flag.carrier === self.id),
             progress: this.progressOf(self),
           }
         : null,
@@ -475,6 +483,7 @@ export class World {
       played: this.played,
       bomb: structuredClone(this.bomb),
       hostages: structuredClone(this.hostages),
+      flags: structuredClone(this.flags),
       plantSite: this.plantSite,
       revision: this.revision,
       eventSeq: this.eventSeq,
@@ -499,6 +508,7 @@ export class World {
     world.played = save.played ?? 0
     world.bomb = save.bomb ?? noBomb()
     world.hostages = save.hostages ?? []
+    world.flags = save.flags ?? []
     world.plantSite = save.plantSite ?? null
     world.revision = save.revision
     world.eventSeq = save.eventSeq
@@ -922,9 +932,87 @@ export class World {
 
   private objectiveView(): ObjectiveView | null {
     if (this.mode === 'hostage' && this.round) return { kind: 'hostage', hostages: this.hostages.map((hostage) => ({ id: hostage.id, state: stateOf(hostage), leader: hostage.leader, pos: roundVec(hostage.pos) })) }
+    if (this.mode === 'flag' && this.phase !== 'lobby') return { kind: 'flag', flags: this.flags.map((flag) => ({ team: flag.team, state: flagStateOf(flag), carrier: flag.carrier, pos: roundVec(flag.pos) })) }
     if (this.mode !== 'bomb' || !this.round) return null
     const { state, pos, carrier, site, fuse } = this.bomb
     return { kind: 'bomb', state, pos: roundVec(pos), carrier, site, fuse: Math.ceil(fuse) }
+  }
+
+  private placeFlags(): Flag[] {
+    const flags = this.map.flags ?? {}
+    return (['vanguard', 'syndicate'] as const).flatMap((team) => (flags[team] ? [freshFlag(team, flags[team]!)] : []))
+  }
+
+  private timeUp(): void {
+    if (this.mode !== 'flag') return this.end(this.leader())
+    const { vanguard, syndicate } = this.scores
+    this.end(null, vanguard === syndicate ? null : vanguard > syndicate ? 'vanguard' : 'syndicate')
+  }
+
+  private dropFlag(player: Player): void {
+    const flag = this.flags.find((candidate) => candidate.carrier === player.id)
+    if (!flag) return
+    flag.carrier = null
+    flag.dropped = 0
+    flag.pos = [...player.sim.body.pos]
+    this.emit({ kind: 'flag', action: 'dropped', team: flag.team, by: player.id, pos: roundVec(flag.pos) })
+    this.revision++
+  }
+
+  private stepFlags(dt: number): void {
+    const near = (player: Player, at: Vec3) => Math.hypot(player.sim.body.pos[0] - at[0], player.sim.body.pos[2] - at[2]) <= FLAG_TOUCH_RANGE && Math.abs(player.sim.body.pos[1] - at[1]) < 2.5
+    this.flags.forEach((flag) => {
+      const carrier = flag.carrier ? this.players.get(flag.carrier) : undefined
+      if (carrier?.alive) flag.pos = [...carrier.sim.body.pos]
+      if (flag.dropped >= 0) {
+        flag.dropped += dt
+        if (flag.dropped >= FLAG_RETURN_SECONDS || flag.pos[1] < KILL_DEPTH + 5) {
+          sendHome(flag)
+          this.emit({ kind: 'flag', action: 'returned', team: flag.team, by: null, pos: roundVec(flag.pos) })
+        }
+      }
+    })
+    this.roster().forEach((player) => {
+      if (!player.alive || !player.team) return
+      const own = this.flags.find((flag) => flag.team === player.team)
+      const enemy = this.flags.find((flag) => flag.team !== player.team)
+      if (own && flagStateOf(own) === 'dropped' && near(player, own.pos)) {
+        sendHome(own)
+        this.emit({ kind: 'flag', action: 'returned', team: own.team, by: player.id, pos: roundVec(own.pos) })
+        this.revision++
+      }
+      if (enemy && !enemy.carrier && near(player, enemy.pos)) {
+        enemy.carrier = player.id
+        enemy.dropped = -1
+        this.emit({ kind: 'flag', action: 'taken', team: enemy.team, by: player.id, pos: roundVec(enemy.pos) })
+        this.revision++
+      }
+      if (own && enemy && enemy.carrier === player.id && flagStateOf(own) === 'home' && near(player, own.home)) this.capture(player, enemy)
+    })
+  }
+
+  private capture(player: Player, flag: Flag): void {
+    const team = player.team!
+    sendHome(flag)
+    this.scores[team]++
+    this.emit({ kind: 'flag', action: 'captured', team: flag.team, by: player.id, pos: roundVec(flag.home) })
+    this.revision++
+    if (this.scores[team] >= CAPTURE_LIMIT) this.end(null, team)
+  }
+
+  // Where a player stands among their teammates, to share out roles and posts.
+  private teamIndex(player: Player): number {
+    return this.roster().filter((other) => other.team === player.team).indexOf(player)
+  }
+
+  private flagMission(player: Player): Mission | null {
+    const own = this.flags.find((flag) => flag.team === player.team)
+    const enemy = this.flags.find((flag) => flag.team !== player.team)
+    if (!own || !enemy) return null
+    if (enemy.carrier === player.id) return { goal: own.home, radius: 0.8, hold: false }
+    if (flagStateOf(own) !== 'home') return { goal: own.pos, radius: 0.8, hold: false }
+    if (this.teamIndex(player) % 2 === 1) return { goal: own.home, radius: 6, hold: false }
+    return { goal: enemy.pos, radius: 0.8, hold: false }
   }
 
   private placeHostages(): Hostage[] {
@@ -989,13 +1077,15 @@ export class World {
       const zone = nearestZone(pos)
       return zone ? { goal: zone.at, radius: 6, hold: false } : null
     }
-    const guarded = live[this.roster().indexOf(player) % Math.max(1, live.length)]
+    const guarded = live[this.teamIndex(player) % Math.max(1, live.length)]
     return guarded ? { goal: guarded.pos, radius: 5, hold: false } : null
   }
 
   // What a bot is meant to do besides fighting.
   private missionFor(player: Player): Mission | null {
-    if (this.round?.stage !== 'live' || !player.team) return null
+    if (!player.team) return null
+    if (this.mode === 'flag') return this.phase === 'playing' ? this.flagMission(player) : null
+    if (this.round?.stage !== 'live') return null
     if (this.mode === 'hostage') return this.hostageMission(player)
     if (this.mode !== 'bomb') return null
     const sites = this.map.sites ?? []
@@ -1009,7 +1099,7 @@ export class World {
     }
     if (bomb.state === 'planted') return { goal: bomb.pos, radius: 1.2, hold: true }
     const elapsed = ROUND_SECONDS - this.clock
-    const guarded = sites[(this.roster().indexOf(player) + Math.floor(elapsed / 30)) % Math.max(1, sites.length)]
+    const guarded = sites[(this.teamIndex(player) + Math.floor(elapsed / 30)) % Math.max(1, sites.length)]
     return guarded ? { goal: guarded.at, radius: guarded.radius, hold: false } : null
   }
 
@@ -1032,8 +1122,9 @@ export class World {
   private kill(victim: Player, killer: Player | null, weapon: WeaponId | null, zone: Zone | null): void {
     victim.alive = false
     victim.health = 0
-    victim.respawnIn = RESPAWN_SECONDS
+    victim.respawnIn = this.mode === 'flag' ? FLAG_RESPAWN_SECONDS : RESPAWN_SECONDS
     this.dropBomb(victim)
+    this.dropFlag(victim)
     const scored = this.phase === 'playing'
     if (scored) victim.deaths++
     if (scored && killer && killer !== victim) {
