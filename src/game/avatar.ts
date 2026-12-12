@@ -104,8 +104,9 @@ export class Avatar {
       .copy(steady)
       .multiply(turn(HEAD_AIM_SHARE))
       .multiply(new THREE.Quaternion().setFromAxisAngle(PITCH_AXIS, -view.pitch * 0.6))
-    this.weapons.forEach((weapon, id) => (weapon.visible = id === view.weapon))
-    this.holdWeapon(this.weapons.get(view.weapon), turn(ARMS_AIM_SHARE).multiply(aim))
+    const held = view.hostage ? undefined : view.weapon
+    this.weapons.forEach((weapon, id) => (weapon.visible = id === held))
+    this.holdWeapon(held ? this.weapons.get(held) : undefined, turn(ARMS_AIM_SHARE).multiply(aim))
   }
 
   // The weapon follows the aim and the body's bounce; the hands are bent to reach its grips.

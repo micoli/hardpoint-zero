@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MAPS } from '../../../src/shared/map/map'
-import { addBlock, addFlag, addHostage, addProp, addSite, addSpawn, emptyMap, fieldsOf, moveBy, pickAt, positionOf, remove, rotate, snap, toggleMode } from './model'
+import { addBlock, addFlag, addHostage, addRescueZone, addProp, addSite, addSpawn, emptyMap, fieldsOf, moveBy, pickAt, positionOf, remove, rotate, snap, toggleMode } from './model'
 
 describe('map editor model', () => {
   it('picks entities before the blocks they stand on, and the highest block', () => {
@@ -22,6 +22,15 @@ describe('map editor model', () => {
     remove(map, site)
     remove(map, { kind: 'site', index: 0 })
     expect(map.sites).toBeUndefined()
+  })
+
+  it('adds, finds and removes rescue zones', () => {
+    const map = emptyMap('test', 'Test')
+    const zone = addRescueZone(map, 5, 5)
+    expect(pickAt(map, 5.3, 5)).toEqual(zone)
+    expect(fieldsOf(map, zone).find(({ label }) => label === 'id')!.value).toBe('R1')
+    remove(map, zone)
+    expect(map.rescueZones).toBeUndefined()
   })
 
   it('keeps one flag per team and drops empty lists', () => {

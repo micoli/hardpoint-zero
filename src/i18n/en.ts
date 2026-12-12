@@ -173,4 +173,7 @@ export const en: Messages = {
   bombDefused: 'Bomb defused',
   defuseKit: 'Defuse kit',
   team: 'Team',
+  rescueHint: 'Hold Use to free the hostage.',
+  leadHostage: 'Bring the hostage to the rescue zone.',
+  hostagesLeft: (count: number) => (count > 1 ? `${count} hostages left` : `${count} hostage left`),
 }

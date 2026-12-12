@@ -31,6 +31,12 @@ const match = () => {
   return { world, vanguard, syndicate }
 }
 
+const bombOf = (world: World) => {
+  const objective = world.snapshotFor('host', 0).objective
+  if (objective?.kind !== 'bomb') throw new Error('no bomb in play')
+  return objective
+}
+
 const siteOf = (world: World): Vec3 => world.map.sites![0]!.at
 
 describe('bomb defusal', () => {
@@ -70,7 +76,7 @@ describe('bomb defusal', () => {
       hold(world, vanguard, PLANT_SECONDS + 0.3)
       vanguard.sim.body.pos = [-28, 0, -28]
       syndicate.defuser = kit
-      syndicate.sim.body.pos = [...world.snapshotFor('host', 0).objective!.pos]
+      syndicate.sim.body.pos = [...bombOf(world).pos]
       syndicate.sim.body.vel = [0, 0, 0]
       hold(world, syndicate, seconds - 1)
       expect(world.round?.stage).toBe('live')
@@ -85,7 +91,7 @@ describe('bomb defusal', () => {
     vanguard.health = 1
     world.configure({})
     ;(world as unknown as { damage: (...args: unknown[]) => void }).damage(vanguard, 50, null, null, 'body', [0, 0, 0])
-    const dropped = world.snapshotFor('host', 0).objective!
+    const dropped = bombOf(world)
     expect(dropped).toMatchObject({ state: 'dropped', carrier: null })
     expect(dropped.pos[0]).toBeCloseTo(-10)
   })

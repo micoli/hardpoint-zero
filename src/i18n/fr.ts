@@ -175,6 +175,9 @@ export const fr = {
   bombDefused: 'Bombe désamorcée',
   defuseKit: 'Kit de désamorçage',
   team: 'Équipe',
+  rescueHint: 'Maintiens Utiliser pour libérer l’otage.',
+  leadHostage: 'Ramène l’otage à la zone de sauvetage.',
+  hostagesLeft: (count: number) => (count > 1 ? `${count} otages en jeu` : `${count} otage en jeu`),
 }
 
 export type Messages = typeof fr

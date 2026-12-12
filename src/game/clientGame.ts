@@ -34,6 +34,7 @@ const ASSIST_RANGE = 50
 const ASSIST_FACTOR = 0.45
 const PING_EVERY_SECONDS = 2
 const RECOIL_RESET = 0.35
+const HOSTAGE_COLOR = '#e9dfb8'
 const VIEW_PUNCH = 0.6
 
 const NEUTRAL: InputFrame = { move: [0, 0], buttons: 0, slot: -1, cycle: 0, turn: [0, 0], scoreboard: false, buy: false }
@@ -190,6 +191,11 @@ export class ClientGame {
         this.renderer.effects.blast('frag', new THREE.Vector3(...event.pos))
         sound.bombBang(event.pos, listener)
       }
+      return
+    }
+    if (event.kind === 'hostage') {
+      if (event.action === 'killed') sound.hurt()
+      else sound.objectiveCue(event.pos, listener)
       return
     }
     if (event.kind === 'round') {
@@ -385,7 +391,7 @@ export class ClientGame {
       yaw,
       pitch,
       fov: scopedFov ?? getPreferences().fov,
-      others: others.map((view) => ({ view, color: this.colors.get(view.id) ?? '#ffffff' })),
+      others: others.map((view) => ({ view, color: view.hostage ? HOSTAGE_COLOR : (this.colors.get(view.id) ?? '#ffffff') })),
       viewModel,
       grenades: this.snapshot?.grenades ?? [],
       smokes: this.snapshot?.smokes ?? [],
@@ -406,6 +412,10 @@ export class ClientGame {
   private objectiveCues(pos: Vec3 | null, listener: Vec3, dt: number): void {
     const objective = this.snapshot?.objective
     const self = this.snapshot?.self
+    if (objective?.kind === 'hostage') {
+      const free = pos !== null && objective.hostages.some((hostage) => hostage.state === 'free' && distance(hostage.pos, pos) <= USE_RANGE) && self?.team === 'vanguard'
+      return void this.hud.set({ hint: free ? 'rescue' : null })
+    }
     if (objective?.kind !== 'bomb') return void this.hud.set({ hint: null })
     if (objective.state === 'planted') {
       this.beepIn -= dt

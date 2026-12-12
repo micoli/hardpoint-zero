@@ -83,6 +83,10 @@ A captive guarded by Syndicate that follows the Vanguard player who leads it to 
 _Avoid_: NPC, prisoner
 
 **Rescue zone**:
+An area of the map where Vanguard brings a hostage to win the round.
+_Avoid_: Extraction, exit
+
+**Rescue zone**:
 The area of the map where a hostage counts as rescued.
 
 **Flag**:

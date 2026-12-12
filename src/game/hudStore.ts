@@ -41,7 +41,7 @@ export interface HudState {
   carrying: boolean
   defuser: boolean
   // What holding the use key would do here, and how far it has got.
-  hint: 'plant' | 'defuse' | null
+  hint: 'plant' | 'defuse' | 'rescue' | null
   // A defuse kit can be bought.
   canDefuse: boolean
   progress: number
