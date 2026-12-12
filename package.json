@@ -17,12 +17,12 @@
     "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
+    "@micoli/p2p-game": "git+https://github.com/micoli/p2p-game.git#v0.1.0",
     "@sentry/react": "^11.26.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "three": "^0.187.0",
-    "trystero": "^0.27.0"
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",

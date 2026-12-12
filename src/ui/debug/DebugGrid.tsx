@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react'
-import { GuestSession } from '../../net/guestSession'
-import { HostSession } from '../../net/hostSession'
+import { GameSession } from '../../net/gameSession'
 import { LocalHub } from '../../net/localHub'
 import type { Session } from '../../net/session'
 import { GameScreen } from '../screens/GameScreen'
 
 const createGame = (count: number) => {
   const hub = new LocalHub()
-  const host = new HostSession(hub.connect('host'), { name: 'P1', token: 'host-token' })
-  const guests = Array.from({ length: count - 1 }, (_, i) => new GuestSession(hub.connect(`guest-${i}`), { name: `P${i + 2}`, token: `token-${i}` }))
+  const host = GameSession.host(hub.connect('host'), { name: 'P1', token: 'host-token' })
+  const guests = Array.from({ length: count - 1 }, (_, i) => GameSession.join(hub.connect(`guest-${i}`), { name: `P${i + 2}`, token: `token-${i}` }))
   return [host, ...guests] as Session[]
 }
 

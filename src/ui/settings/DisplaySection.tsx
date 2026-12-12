@@ -1,3 +1,4 @@
+import { saveNetDebug, useNetDebug } from '@micoli/p2p-game'
 import { CROSSHAIR_COLORS, CROSSHAIRS, LIMITS, QUALITIES, setPreferences } from '../../game/preferences'
 import { useI18n } from '../../i18n/language'
 import { LanguageSwitch } from '../menu/LanguageSwitch'
@@ -9,6 +10,7 @@ import { usePreferences } from './usePreferences'
 export const DisplaySection = () => {
   const { t } = useI18n()
   const preferences = usePreferences()
+  const netDebug = useNetDebug()
 
   return (
     <section>
@@ -37,6 +39,8 @@ export const DisplaySection = () => {
         </div>
       </div>
       <SettingToggle label={t.showStats} checked={preferences.showStats} onChange={(showStats) => setPreferences({ showStats })} />
+      <SettingToggle label={t.netDebug} checked={netDebug} onChange={saveNetDebug} />
+      <p className="setting-note">{t.netDebugHint}</p>
       <div className="row">
         <span>{t.language}</span>
         <LanguageSwitch />

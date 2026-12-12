@@ -9,7 +9,7 @@ Use the terms of [GLOSSARY.md](GLOSSARY.md) and avoid the words it lists under `
 ## Layout
 
 - `src/shared`: pure game logic (world, movement, weapons, hitboxes, bots, simulation, maps as JSON). No DOM, Three.js or React, so it runs in Node.
-- `src/net`: host and guest sessions, transport, prediction, interpolation, replication.
+- `src/net`: the game plugged into [@micoli/p2p-game](https://github.com/micoli/p2p-game) (sessions, transport, host migration, saved game, network overlay), plus prediction and interpolation.
 - `src/game`: Three.js rendering, audio and input.
 - `src/ui`: React screens and windows, one folder per feature.
 - `src/i18n`: `en.ts` and `fr.ts`, kept in step.
