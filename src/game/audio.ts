@@ -94,6 +94,12 @@ export const listen = (position: [number, number, number], forward: [number, num
   if (!audio) return
   const listener = audio.listener
   const now = audio.currentTime
+  // Firefox has no AudioParam on the listener, only the legacy setters.
+  if (!listener.positionX) {
+    listener.setPosition(...position)
+    listener.setOrientation(...forward, 0, 1, 0)
+    return
+  }
   listener.positionX.setTargetAtTime(position[0], now, 0.01)
   listener.positionY.setTargetAtTime(position[1], now, 0.01)
   listener.positionZ.setTargetAtTime(position[2], now, 0.01)
