@@ -1,11 +1,13 @@
 import { box, inNode, type Part } from '../kit.ts'
-import type { Model } from '../glb.ts'
+import type { Model, ModelNode } from '../glb.ts'
 import { move, rotate } from '../mesh.ts'
 import { DESIGNS } from './guns.ts'
 
+// The grip and support nodes tell the game where the hands go; a weapon without a support node is held with one hand.
 export const worldWeapon = (id: string): Model => {
   const design = DESIGNS[id]!
-  return { parts: design.parts(), nodes: [{ name: 'muzzle', pivot: [...design.muzzle] }] }
+  const hands: ModelNode[] = [{ name: 'grip', pivot: design.grip }, ...(design.support ? [{ name: 'support', pivot: design.support }] : [])]
+  return { parts: design.parts(), nodes: [{ name: 'muzzle', pivot: [...design.muzzle] }, ...hands] }
 }
 
 const glove = (x: number, y: number, z: number) => box(x, y, z, 0.075, 0.1, 0.085, 'black')
