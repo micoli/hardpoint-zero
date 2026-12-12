@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { TEAM_COLORS, TEAMS, type Team } from '../shared/core/teams'
 import type { ObjectiveView } from '../shared/core/types'
 import type { GameMap } from '../shared/map/map'
+import { tint } from './models'
 import { softTexture } from './softTexture'
 
 const SITE_COLOR = 0xf2b134
@@ -28,11 +30,13 @@ export class Objectives {
   readonly group = new THREE.Group()
   private readonly sites = new THREE.Group()
   private readonly zones = new THREE.Group()
+  private readonly bases = new THREE.Group()
+  private readonly flags = new Map<Team, THREE.Object3D>()
   private readonly bomb: THREE.Group
   private readonly light: THREE.Sprite
   private readonly disposables: { dispose: () => void }[] = []
 
-  constructor(bomb: GLTF) {
+  constructor(bomb: GLTF, flag: GLTF) {
     this.bomb = new THREE.Group()
     this.bomb.add(bomb.scene.clone())
     this.light = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color: BOMB_LIGHT, transparent: true, depthWrite: false }))
@@ -40,15 +44,32 @@ export class Objectives {
     this.light.scale.setScalar(0.9)
     this.bomb.add(this.light)
     this.bomb.visible = false
-    this.group.add(this.sites, this.zones, this.bomb)
+    TEAMS.forEach((team) => {
+      const banner = flag.scene.clone()
+      tint(banner, TEAM_COLORS[team])
+      banner.visible = false
+      this.flags.set(team, banner)
+      this.group.add(banner)
+    })
+    this.group.add(this.sites, this.zones, this.bases, this.bomb)
   }
 
   setMap(map: GameMap): void {
     this.sites.clear()
     this.zones.clear()
+    this.bases.clear()
     this.disposables.splice(0).forEach((item) => item.dispose())
     this.mark(this.sites, map.sites ?? [], SITE_COLOR)
     this.mark(this.zones, map.rescueZones ?? [], RESCUE_COLOR)
+    TEAMS.forEach((team) => {
+      const at = map.flags?.[team]
+      if (!at) return
+      const base = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.6, 32), new THREE.MeshBasicMaterial({ color: TEAM_COLORS[team], transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }))
+      base.rotation.x = -Math.PI / 2
+      base.position.set(at[0], at[1] + 0.06, at[2])
+      this.bases.add(base)
+      this.disposables.push(base.geometry, base.material)
+    })
   }
 
   private mark(parent: THREE.Group, areas: GameMap['sites'] & object, color: number): void {
@@ -72,6 +93,15 @@ export class Objectives {
   update(objective: ObjectiveView | null, time: number): void {
     this.sites.visible = objective?.kind === 'bomb'
     this.zones.visible = objective?.kind === 'hostage'
+    this.bases.visible = objective?.kind === 'flag'
+    TEAMS.forEach((team) => {
+      const banner = this.flags.get(team)!
+      const view = objective?.kind === 'flag' ? objective.flags.find((flag) => flag.team === team) : undefined
+      banner.visible = view !== undefined
+      if (!view) return
+      banner.position.set(...view.pos)
+      banner.rotation.y = Math.sin(time * 2 + (team === 'vanguard' ? 0 : 2)) * 0.15
+    })
     const showing = objective?.kind === 'bomb' && (objective.state === 'dropped' || objective.state === 'planted')
     this.bomb.visible = showing
     if (objective?.kind !== 'bomb' || !showing) return

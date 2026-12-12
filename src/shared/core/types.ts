@@ -1,4 +1,5 @@
 import type { BombState } from './bomb'
+import type { FlagState } from './flags'
 import type { HostageState } from './hostages'
 import type { PlayerSim } from './player'
 import type { Settings } from './settings'
@@ -86,9 +87,17 @@ export interface HostageView {
   pos: Vec3
 }
 
+export interface FlagView {
+  team: Team
+  state: FlagState
+  carrier: string | null
+  pos: Vec3
+}
+
 export type ObjectiveView =
   | { kind: 'bomb'; state: BombState; pos: Vec3; carrier: string | null; site: string | null; fuse: number }
   | { kind: 'hostage'; hostages: HostageView[] }
+  | { kind: 'flag'; flags: FlagView[] }
 
 export type GameEvent = { id: number } & (
   | { kind: 'shot'; by: string; weapon: WeaponId; from: Vec3; to: Vec3; normal: Vec3 | null; victim: string | null }
@@ -99,6 +108,7 @@ export type GameEvent = { id: number } & (
   | { kind: 'throw'; by: string; weapon: GrenadeId }
   | { kind: 'bomb'; action: 'plant' | 'defuse' | 'explode' | 'drop' | 'pickup'; by: string | null; pos: Vec3 }
   | { kind: 'hostage'; action: 'taken' | 'killed' | 'rescued'; by: string | null; pos: Vec3 }
+  | { kind: 'flag'; action: 'taken' | 'dropped' | 'returned' | 'captured'; team: Team; by: string | null; pos: Vec3 }
   | { kind: 'round'; number: number; winner: Team; reason: RoundReason }
 )
 

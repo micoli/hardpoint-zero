@@ -14,8 +14,10 @@ const summary = ({ setup, ended, seconds, winnerTeam, rounds, objectives, accide
 const played = Object.fromEntries(BOT_DIFFICULTIES.map((difficulty) => [difficulty, Array.from({ length: MATCHES }, (_, i) => simulate(setupFor(difficulty, i + 1)))])) as Record<BotDifficulty, MatchRecord[]>
 
 describe('hostage rescue', () => {
-  it('a hostage gets rescued somewhere in the matches', () => {
-    expect(Object.values(played).flat().reduce((sum, match) => sum + match.objectives.rescues, 0)).toBeGreaterThan(0)
+  it('a bot with nobody to stop it frees a hostage and leads it to a rescue zone', () => {
+    const match = simulate({ ...setupFor('normal', 1), bots: 1, rounds: 2 })
+    expect(match.ended).toBe(true)
+    expect(match.objectives.rescues).toBeGreaterThanOrEqual(1)
   })
 })
 

@@ -131,6 +131,10 @@ export class Brain {
   private strafeIn = 0
   private pauseIn = 0
   private grenadeIn = 0
+  // On a mission that only asks to stay around somewhere, a bot rests a while and then strolls about.
+  private restFor = 0
+  private restLimit = 4
+  private wandering = false
   private fired = false
   private stuckClock = 0
   private stuckFrom: Vec3 | null = null
@@ -151,6 +155,8 @@ export class Brain {
     this.alert = null
     this.path = []
     this.goal = null
+    this.wandering = false
+    this.restFor = 0
     this.stuck = 0
     this.stuckFrom = null
     this.grenadeIn = 2 + this.random() * 6
@@ -307,12 +313,23 @@ export class Brain {
     const mission = senses.mission
     this.repathIn = Math.max(0, this.repathIn - dt)
     const chase = this.lastSeen?.pos ?? null
-    if (mission && !chase && this.within(mission, pos)) {
-      this.path = []
-      return [0, 0]
+    if (mission && !chase && this.within(mission, pos) && this.path.length === 0) {
+      this.wandering = false
+      if (mission.hold) return [0, 0]
+      this.restFor += dt
+      if (this.restFor < this.restLimit) return [0, 0]
+      this.restFor = 0
+      this.restLimit = 3 + this.random() * 5
+      const around = coreOf(grid).filter((node) => Math.hypot(node.pos[0] - mission.goal[0], node.pos[2] - mission.goal[2]) <= mission.radius)
+      const spot = around[Math.floor(this.random() * around.length)]
+      if (!spot) return [0, 0]
+      this.route(grid, pos, spot.pos)
+      this.wandering = true
     }
-    if (chase && (!this.goal || distance(this.goal, chase) > 2) && this.repathIn === 0) this.route(grid, pos, chase)
-    else if (mission && !chase && (!this.goal || distance(this.goal, mission.goal) > 1.5) && this.repathIn === 0) this.route(grid, pos, mission.goal)
+    if (chase && (!this.goal || distance(this.goal, chase) > 2) && this.repathIn === 0) {
+      this.wandering = false
+      this.route(grid, pos, chase)
+    } else if (mission && !chase && !this.wandering && (!this.goal || distance(this.goal, mission.goal) > 1.5) && this.repathIn === 0) this.route(grid, pos, mission.goal)
     if (!this.path.length && this.repathIn === 0) {
       const destinations = coreOf(grid)
       this.route(grid, pos, mission?.goal ?? destinations[Math.floor(this.random() * destinations.length)]!.pos)
