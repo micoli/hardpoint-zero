@@ -21,11 +21,12 @@ export const Scoreboard = ({ roster, selfId }: Props) => {
           </tr>
         </thead>
         <tbody>
-          {ranked.map(({ id, name, color, kills, deaths, connected }) => (
+          {ranked.map(({ id, name, color, kills, deaths, connected, bot }) => (
             <tr key={id} className={[id === selfId && 'self', !connected && 'away'].filter(Boolean).join(' ')}>
               <td>
                 <i style={{ background: color }} />
                 {name}
+                {bot && <small> · {t.bot}</small>}
                 {!connected && <small> · {t.away}</small>}
               </td>
               <td>{kills}</td>

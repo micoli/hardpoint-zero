@@ -13,6 +13,7 @@ export interface RosterEntry {
   connected: boolean
   kills: number
   deaths: number
+  bot: boolean
 }
 
 // What everyone sees of a player, interpolated by the others.

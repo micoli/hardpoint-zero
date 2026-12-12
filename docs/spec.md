@@ -52,7 +52,10 @@ Team-based first-person shooter in the browser, host-authoritative and peer-to-p
 
 ## Bots
 
-- Navigate a grid computed by the map editor, aim with an error set by difficulty. `npm run sim` checks in CI that every mode ends without a deadlock.
+- Fill the match up to the number the host sets and give their place up to a player who joins a full match; never become host.
+- Navigate a grid computed from the map's blocks (a standing body fits, steps climbed, drops of up to 2.6 m), with A*.
+- See within a field of view and through no wall; react, aim with an error that settles while tracking, control recoil and tap at range according to difficulty (easy, normal, hard); turn towards whoever shoots them.
+- `npm run sim` plays whole matches between bots in CI and checks that each ends, that bots find and fight each other, that none falls to its death and that none stays stuck.
 
 ## Map editor
 

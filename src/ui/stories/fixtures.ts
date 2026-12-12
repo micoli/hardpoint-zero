@@ -4,10 +4,10 @@ import { DEFAULT_SETTINGS } from '../../shared/core/settings'
 import type { RosterEntry } from '../../shared/core/types'
 
 export const ROSTER: RosterEntry[] = [
-  { id: 'a', name: 'Kestrel', color: '#e4572e', connected: true, kills: 12, deaths: 4 },
-  { id: 'b', name: 'Mako', color: '#4ea5d9', connected: true, kills: 9, deaths: 7 },
-  { id: 'c', name: 'Juniper', color: '#7bc950', connected: true, kills: 5, deaths: 9 },
-  { id: 'd', name: 'Ostrander', color: '#f2c14e', connected: false, kills: 2, deaths: 8 },
+  { id: 'a', name: 'Kestrel', color: '#e4572e', connected: true, kills: 12, deaths: 4, bot: false },
+  { id: 'b', name: 'Mako', color: '#4ea5d9', connected: true, kills: 9, deaths: 7, bot: false },
+  { id: 'c', name: 'Cinder', color: '#7bc950', connected: true, kills: 5, deaths: 9, bot: true },
+  { id: 'd', name: 'Ostrander', color: '#f2c14e', connected: false, kills: 2, deaths: 8, bot: false },
 ]
 
 export const SETTINGS = DEFAULT_SETTINGS

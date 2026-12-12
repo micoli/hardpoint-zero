@@ -12,6 +12,7 @@
     "models": "node tools/models/main.ts",
     "lan": "vite --mode lan --host 0.0.0.0 --port 4173 --strictPort",
     "test": "vitest run",
+    "sim": "vitest run --config vitest.sim.config.ts",
     "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {

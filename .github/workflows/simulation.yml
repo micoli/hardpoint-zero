@@ -1,0 +1,34 @@
+name: Bot simulation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Replay this seed only, printing its scores
+        required: false
+      difficulty:
+        description: Difficulty of the replay
+        type: choice
+        options: ['', easy, normal, hard]
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run sim
+        env:
+          SIM_SEED: ${{ inputs.seed }}
+          SIM_DIFFICULTY: ${{ inputs.difficulty }}

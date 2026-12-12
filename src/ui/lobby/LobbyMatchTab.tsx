@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n/language'
-import { SETTING_CHOICES, type Settings } from '../../shared/core/settings'
+import { BOT_DIFFICULTIES, SETTING_CHOICES, type Settings } from '../../shared/core/settings'
 import { MAPS } from '../../shared/map/map'
 import { SettingChoice } from '../settings/SettingChoice'
 import { SettingToggle } from '../settings/SettingToggle'
@@ -20,6 +20,16 @@ export const LobbyMatchTab = ({ settings, onChange }: Props) => {
       <SettingChoice label={t.mode} value="deathmatch" choices={['deathmatch'] as const} format={(mode) => t.modes[mode]} />
       <SettingChoice label={t.killLimit} value={settings.killLimit} choices={SETTING_CHOICES.killLimit} onChange={change('killLimit')} />
       <SettingChoice label={t.minutes} value={settings.minutes} choices={SETTING_CHOICES.minutes} onChange={change('minutes')} />
+      <SettingChoice label={t.bots} value={settings.bots} choices={SETTING_CHOICES.bots} onChange={change('bots')} />
+      {settings.bots > 0 && (
+        <SettingChoice
+          label={t.botDifficulty}
+          value={settings.botDifficulty}
+          choices={BOT_DIFFICULTIES}
+          format={(difficulty) => t.difficulties[difficulty]}
+          onChange={change('botDifficulty')}
+        />
+      )}
       <SettingToggle label={t.aimAssist} checked={settings.aimAssist} onChange={change('aimAssist')} />
     </>
   )

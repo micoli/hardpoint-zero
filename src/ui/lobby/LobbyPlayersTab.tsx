@@ -14,11 +14,12 @@ export const LobbyPlayersTab = ({ roster, selfId, host }: Props) => {
     <ul className="players">
       {roster
         .filter((player) => player.connected)
-        .map(({ id, name, color }) => (
+        .map(({ id, name, color, bot }) => (
           <li key={id}>
             <i style={{ background: color }} />
             <span className="player-name">{name}</span>
             <small>
+              {bot && t.bot}
               {id === selfId && t.you}
               {id === host && ` ${t.host}`}
             </small>

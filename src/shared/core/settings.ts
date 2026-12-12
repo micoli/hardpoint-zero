@@ -1,18 +1,26 @@
 import { DEFAULT_MAP, MAPS } from '../map/map'
 
+export const BOT_DIFFICULTIES = ['easy', 'normal', 'hard'] as const
+
+export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number]
+
 export interface Settings {
   map: string
   killLimit: number
   minutes: number
   aimAssist: boolean
+  // Bots fill the match up to this many, leaving room for players who join.
+  bots: number
+  botDifficulty: BotDifficulty
 }
 
 export const SETTING_CHOICES = {
   killLimit: [10, 20, 30, 50],
   minutes: [5, 10, 15, 20],
+  bots: [0, 1, 2, 3, 4, 5, 7, 9],
 } as const
 
-export const DEFAULT_SETTINGS: Settings = { map: DEFAULT_MAP, killLimit: 30, minutes: 10, aimAssist: true }
+export const DEFAULT_SETTINGS: Settings = { map: DEFAULT_MAP, killLimit: 30, minutes: 10, aimAssist: true, bots: 0, botDifficulty: 'normal' }
 
 const pick = <T>(value: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(value as T) ? (value as T) : fallback)
 
@@ -22,4 +30,6 @@ export const sanitizeSettings = (changes: Partial<Settings>, current: Settings):
   killLimit: pick(changes.killLimit, SETTING_CHOICES.killLimit, current.killLimit),
   minutes: pick(changes.minutes, SETTING_CHOICES.minutes, current.minutes),
   aimAssist: typeof changes.aimAssist === 'boolean' ? changes.aimAssist : current.aimAssist,
+  bots: pick(changes.bots, SETTING_CHOICES.bots, current.bots),
+  botDifficulty: pick(changes.botDifficulty, BOT_DIFFICULTIES, current.botDifficulty),
 })

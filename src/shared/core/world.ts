@@ -1,3 +1,5 @@
+import { Brain, SKILLS } from '../bot/brain'
+import { BOT_NAMES } from '../bot/names'
 import { mapOf, solidsOf, type GameMap } from '../map/map'
 import { sanitizeCmd, type Cmd } from './cmd'
 import {
@@ -14,7 +16,7 @@ import {
 import { trace, type Target, type Zone } from './hitboxes'
 import { eyeOf, KILL_DEPTH, spawnBody, STEP_SECONDS } from './movement'
 import { simulate, type PlayerSim } from './player'
-import { hashString } from './random'
+import { createRandom, hashString } from './random'
 import { DEFAULT_SETTINGS, sanitizeSettings, type Settings } from './settings'
 import type { GameEvent, Phase, PlayerView, RosterEntry, Snapshot } from './types'
 import { direction, distance, lerpVec, roundVec, type Vec3 } from './vec'
@@ -40,6 +42,7 @@ export interface Player {
   yaw: number
   pitch: number
   budget: number
+  bot: boolean
 }
 
 interface Frame {
@@ -81,6 +84,12 @@ export class World {
   private eventSeq = 0
   private history: Frame[] = []
   private joins = 0
+  private readonly brains = new Map<string, Brain>()
+  private readonly random: () => number
+
+  constructor(seed = Math.floor(Math.random() * 2 ** 32)) {
+    this.random = createRandom(seed)
+  }
 
   get map(): GameMap {
     return mapOf(this.settings.map)
@@ -104,6 +113,14 @@ export class World {
 
   add(id: string, name: string): boolean {
     if (this.players.has(id)) return true
+    const added = this.join(id, name, false)
+    if (added) this.syncBots()
+    return added
+  }
+
+  private join(id: string, name: string, bot: boolean): boolean {
+    // A bot gives its place up to a player.
+    if (this.players.size >= MAX_PLAYERS && !bot) this.dropBot()
     if (this.players.size >= MAX_PLAYERS) return false
     const taken = new Set([...this.players.values()].map((player) => player.color))
     const player: Player = {
@@ -123,6 +140,7 @@ export class World {
       yaw: 0,
       pitch: 0,
       budget: MAX_BUDGET,
+      bot,
     }
     this.players.set(id, player)
     if (this.phase !== 'ended') this.respawn(player)
@@ -145,6 +163,7 @@ export class World {
     if (this.phase === 'lobby') this.players.delete(id)
     player.connected = false
     player.alive = false
+    this.syncBots()
     this.revision++
   }
 
@@ -160,7 +179,7 @@ export class World {
   // After a host migration, everyone but the new host is away until they rejoin.
   holdPlacesBut(id: string): void {
     this.players.forEach((player) => {
-      if (player.id === id) return
+      if (player.id === id || player.bot) return
       player.connected = false
       player.alive = false
     })
@@ -171,6 +190,8 @@ export class World {
     const before = this.settings.map
     this.settings = sanitizeSettings(changes, this.settings)
     if (this.settings.map !== before) this.players.forEach((player) => player.connected && this.respawn(player))
+    this.brains.clear()
+    this.syncBots()
     this.revision++
   }
 
@@ -193,6 +214,7 @@ export class World {
     this.clock = 0
     this.winner = null
     ;[...this.players.values()].filter((player) => !player.connected).forEach((player) => this.players.delete(player.id))
+    this.syncBots()
     this.players.forEach((player) => this.respawn(player))
     this.revision++
   }
@@ -206,7 +228,12 @@ export class World {
     player.pitch = cmd.pitch
     if (player.budget < 1) return
     player.budget -= 1
+    this.act(player, cmd)
+  }
+
+  private act(player: Player, cmd: Cmd): void {
     if (!player.alive || this.phase === 'ended') return
+    const id = player.id
     const { sim, shots, fallDamage } = simulate(player.sim, cmd, this.map, seedOf(id))
     player.sim = sim
     if (shots.length) player.protectedFor = 0
@@ -217,6 +244,7 @@ export class World {
 
   step(dt: number): void {
     this.time += dt
+    this.drive(dt)
     this.players.forEach((player) => {
       player.budget = Math.min(MAX_BUDGET, player.budget + dt / STEP_SECONDS)
       player.protectedFor = Math.max(0, player.protectedFor - dt)
@@ -242,7 +270,7 @@ export class World {
       settings: this.settings,
       clock: Math.ceil(this.clock),
       winner: this.winner,
-      roster: this.roster().map(({ id, name, color, connected, kills, deaths }): RosterEntry => ({ id, name, color, connected, kills, deaths })),
+      roster: this.roster().map(({ id, name, color, connected, kills, deaths, bot }): RosterEntry => ({ id, name, color, connected, kills, deaths, bot })),
       players: this.roster()
         .filter((player) => player.alive)
         .map(
@@ -266,7 +294,7 @@ export class World {
 
   // The first human to have joined, other than the host, who is still here.
   successor(): string | null {
-    return this.roster().find((player) => player.connected && player.id !== this.host)?.id ?? null
+    return this.roster().find((player) => player.connected && !player.bot && player.id !== this.host)?.id ?? null
   }
 
   save(): WorldSave {
@@ -293,8 +321,53 @@ export class World {
     world.revision = save.revision
     world.eventSeq = save.eventSeq
     world.joins = save.joins
-    save.players.forEach((player) => world.players.set(player.id, { ...player, ack: 0, budget: MAX_BUDGET }))
+    save.players.forEach((player) => world.players.set(player.id, { ...player, bot: player.bot === true, ack: 0, budget: MAX_BUDGET }))
     return world
+  }
+
+  // As many bots as the settings ask for, within the room the players leave.
+  private syncBots(): void {
+    const all = [...this.players.values()]
+    const people = all.filter((player) => !player.bot).length
+    const wanted = Math.max(0, Math.min(this.settings.bots, MAX_PLAYERS - people))
+    const bots = all.filter((player) => player.bot)
+    for (let i = bots.length; i > wanted; i--) this.dropBot()
+    for (let i = bots.length; i < wanted; i++) {
+      const used = new Set(this.players.keys())
+      const index = BOT_NAMES.findIndex((_, n) => !used.has(`bot-${n}`))
+      if (index < 0) return
+      this.join(`bot-${index}`, BOT_NAMES[index]!, true)
+    }
+  }
+
+  private dropBot(): void {
+    const last = this.roster().filter((player) => player.bot).at(-1)
+    if (!last) return
+    this.players.delete(last.id)
+    this.brains.delete(last.id)
+    this.revision++
+  }
+
+  private brainOf(player: Player): Brain {
+    const known = this.brains.get(player.id)
+    if (known) return known
+    const brain = new Brain(SKILLS[this.settings.botDifficulty], createRandom(Math.floor(this.random() * 2 ** 32)))
+    this.brains.set(player.id, brain)
+    return brain
+  }
+
+  private drive(dt: number): void {
+    if (this.phase === 'ended') return
+    const alive = [...this.players.values()].filter((player) => player.alive)
+    alive.forEach((player) => {
+      if (!player.bot) return
+      const others = alive.filter((other) => other !== player).map(({ id, sim }) => ({ id, pos: sim.body.pos, crouched: sim.body.crouched }))
+      const orders = this.brainOf(player).think({ map: this.map, sim: player.sim, yaw: player.yaw, pitch: player.pitch, others }, dt)
+      player.ack += 1
+      player.yaw = orders.yaw
+      player.pitch = orders.pitch
+      this.act(player, { ...orders, seq: player.ack, view: this.time })
+    })
   }
 
   private emit(event: NewEvent): void {
@@ -319,7 +392,7 @@ export class World {
     const others = [...this.players.values()].filter((other) => other.alive && other.id !== player.id).map((other) => other.sim.body.pos)
     const spawns = this.map.spawns
     const spot = spawns
-      .map((spawn) => ({ spawn, room: Math.min(Infinity, ...others.map((pos) => distance(pos, spawn.at))) + Math.random() }))
+      .map((spawn) => ({ spawn, room: Math.min(Infinity, ...others.map((pos) => distance(pos, spawn.at))) + this.random() }))
       .sort((a, b) => b.room - a.room)[0]?.spawn ?? { at: [0, 0, 0] as Vec3, yaw: 0 }
     player.sim = { body: spawnBody(spot.at), arms: freshArms() }
     player.alive = true
@@ -328,6 +401,7 @@ export class World {
     player.protectedFor = SPAWN_PROTECTION_SECONDS
     player.yaw = spot.yaw
     player.pitch = 0
+    if (player.bot) this.brainOf(player).reset()
     this.emit({ kind: 'spawn', player: player.id, yaw: spot.yaw })
   }
 
@@ -372,6 +446,7 @@ export class World {
   private damage(victim: Player, amount: number, attacker: Player | null, weapon: WeaponId | null, zone: Zone | null, from: Vec3): void {
     if (!victim.alive) return
     if (attacker && victim.protectedFor > 0) return
+    if (victim.bot && attacker && attacker !== victim) this.brainOf(victim).hear(attacker.sim.body.pos)
     victim.health = Math.max(0, victim.health - amount)
     this.emit({ kind: 'hit', by: attacker?.id ?? victim.id, target: victim.id, damage: amount, zone: zone ?? 'body', from: roundVec(from) })
     if (victim.health === 0) this.kill(victim, attacker, weapon, zone)

@@ -4,7 +4,7 @@
 
 Open-source tactical first-person shooter in the browser. No game server: the host's browser runs the game and the others connect peer-to-peer with a code, a link or a QR code. It plays with a mouse, a trackpad or a touch screen.
 
-Work in progress, milestone 1: free-for-all deathmatch on Saltworks with a rifle and a pistol, client prediction, lag compensation and host migration, up to 10 players. Bomb defusal, hostage rescue, capture the flag, bots, the map editor and skins come next; see [docs/spec.md](docs/spec.md).
+Work in progress: free-for-all deathmatch on Saltworks with a rifle and a pistol, client prediction, lag compensation and host migration, up to 10 players or bots at three difficulties. Bomb defusal, hostage rescue, capture the flag, the map editor and skins come next; see [docs/spec.md](docs/spec.md).
 
 ## Controls
 
@@ -29,6 +29,8 @@ npm run dev
 ```bash
 npm test
 ```
+
+`npm run sim` plays deathmatches between bots at each difficulty and fails when one never ends, when bots do not fight, when a bot falls to its death or stays stuck; the [Bot simulation](.github/workflows/simulation.yml) workflow runs it on every pull request. `SIM_SEED=4 SIM_DIFFICULTY=hard npm run sim` replays a single match and prints its scores.
 
 `npm run storybook` opens [Storybook](https://storybook.js.org) with the interface screens and windows on their own: the HUD elements, the lobby, the settings and key bindings dialogs, the end screen and the touch controls. A new component gets a `*.stories.tsx` file next to it.
 
