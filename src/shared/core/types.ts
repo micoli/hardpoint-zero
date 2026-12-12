@@ -122,6 +122,7 @@ export interface Snapshot {
   // Last command of this player the host has run.
   ack: number
   phase: Phase
+  resumes: number
   settings: Settings
   // Seconds left in the match, or 0 outside one.
   clock: number

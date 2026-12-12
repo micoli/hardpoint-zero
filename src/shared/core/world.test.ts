@@ -140,4 +140,11 @@ describe('World', () => {
     world.disconnect('player-1')
     expect(world.successor()).toBe('player-2')
   })
+
+  it('tells guests the host resumed', () => {
+    const { world } = duel()
+    const before = world.snapshotFor('player-1', 0).resumes
+    world.resume()
+    expect(world.snapshotFor('player-1', 0).resumes).toBe(before + 1)
+  })
 })

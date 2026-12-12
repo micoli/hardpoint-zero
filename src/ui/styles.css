@@ -114,6 +114,7 @@ h4 { margin: 0; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; 
 .lobby-panel .players small { color: var(--muted); }
 .lobby-panel footer { position: sticky; bottom: 0; padding: 0.6rem 0 0.8rem; background: linear-gradient(transparent, var(--glass-solid) 30%); }
 .lobby-panel .start { width: 100%; }
+.lobby-panel .pause-actions { display: flex; flex-direction: column; gap: 0.4rem; }
 .waiting { margin: 0; text-align: center; color: var(--muted); }
 
 .hud { position: absolute; inset: 0; pointer-events: none; z-index: 5; font-variant-numeric: tabular-nums; }

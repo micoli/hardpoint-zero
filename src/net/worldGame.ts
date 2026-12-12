@@ -10,6 +10,7 @@ export class WorldGame implements HostGame<GameProtocol> {
   readonly controls: HostControls = {
     start: () => this.world.start(),
     backToLobby: () => this.world.backToLobby(),
+    resume: () => this.world.resume(),
     configure: (changes) => this.world.configure(changes),
   }
   // Last game event each player was sent, so every event reaches everyone once.

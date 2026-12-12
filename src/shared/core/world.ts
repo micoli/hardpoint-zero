@@ -149,6 +149,8 @@ export class World {
   host = 'host'
   // Bumped by everything that changes the outcome, so the successor is kept up to date.
   revision = 0
+  // Bumped each time the host resumes from the pause menu, so guests can close theirs.
+  resumes = 0
   private readonly players = new Map<string, Player>()
   private events: GameEvent[] = []
   private eventSeq = 0
@@ -353,6 +355,11 @@ export class World {
     this.revision++
   }
 
+  resume(): void {
+    this.resumes++
+    this.revision++
+  }
+
   backToLobby(): void {
     if (this.phase === 'lobby') return
     this.phase = 'lobby'
@@ -426,6 +433,7 @@ export class World {
       host: this.host,
       ack: self?.ack ?? 0,
       phase: this.phase,
+      resumes: this.resumes,
       settings: this.settings,
       clock: Math.ceil(this.clock),
       winner: this.winner,
