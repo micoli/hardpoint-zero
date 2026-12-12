@@ -2,12 +2,20 @@ import * as THREE from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { PlayerView } from '../shared/core/types'
 import type { WeaponId } from '../shared/core/weapons'
+import { reachWith } from './armIk'
 import { castShadows, tint } from './models'
 
 const FADE = 0.15
 const PITCH_AXIS = new THREE.Vector3(1, 0, 0)
-// The weapon's front (+Z) follows the arm, which hangs down (-Y) at rest.
-const WEAPON_GRIP = new THREE.Quaternion().setFromAxisAngle(PITCH_AXIS, Math.PI / 2)
+// Where the weapon floats in front of the soldier (right is -X, front is +Z), so the rear hand sits by the chest.
+const HELD_TWO_HANDS = new THREE.Vector3(0.08, 1.27, 0.12)
+const HELD_ONE_HAND = new THREE.Vector3(-0.22, 1.12, 0.3)
+// How far ahead of the chest the front hand holds a short weapon, so a pistol is not pressed against the body.
+const FRONT_HAND_REACH = 0.38
+// A glove sits a little under the point it holds.
+const GLOVE_DROP = 0.035
+const POLE_RIGHT = new THREE.Vector3(-0.6, -1, -0.2)
+const POLE_LEFT = new THREE.Vector3(0.6, -1, -0.2)
 
 const UP_AXIS = new THREE.Vector3(0, 1, 0)
 // How much of the way from the travel direction to the aim the head and the arms turn.
@@ -30,7 +38,10 @@ export class Avatar {
   readonly group = new THREE.Group()
   private readonly mixer: THREE.AnimationMixer
   private readonly actions = new Map<string, THREE.AnimationAction>()
-  private readonly armRest: [THREE.Object3D, THREE.Quaternion][] = []
+  private readonly holder = new THREE.Object3D()
+  private readonly arms: Record<'right' | 'left', { arm: THREE.Object3D; forearm: THREE.Object3D } | undefined>
+  private readonly hips: THREE.Object3D | undefined
+  private readonly hipsRest = new THREE.Vector3()
   private readonly head: THREE.Object3D | undefined
   private readonly torso: THREE.Object3D[]
   private clock = Math.random() * 10
@@ -48,19 +59,22 @@ export class Avatar {
     this.group.add(body)
     this.mixer = new THREE.AnimationMixer(body)
     character.animations.forEach((clip) => this.actions.set(clip.name, this.mixer.clipAction(clip)))
-    for (const name of ['arm_r', 'arm_l']) {
-      const arm = body.getObjectByName(name)
-      if (arm) this.armRest.push([arm, arm.quaternion.clone()])
+    const limb = (side: 'r' | 'l') => {
+      const arm = body.getObjectByName(`arm_${side}`)
+      const forearm = body.getObjectByName(`forearm_${side}`)
+      return arm && forearm ? { arm, forearm } : undefined
     }
+    this.arms = { right: limb('r'), left: limb('l') }
     this.head = body.getObjectByName('head')
+    this.hips = body.getObjectByName('hips')
+    this.hipsRest.copy(this.hips?.position ?? this.hipsRest)
     this.torso = ['hips', 'spine'].flatMap((name) => body.getObjectByName(name) ?? [])
-    const hand = body.getObjectByName('hand_r')
+    this.group.add(this.holder)
     for (const [id, gltf] of Object.entries(weapons) as [WeaponId, GLTF][]) {
       const weapon = gltf.scene.clone()
-      weapon.quaternion.copy(WEAPON_GRIP)
       castShadows(weapon)
       weapon.visible = false
-      hand?.add(weapon)
+      this.holder.add(weapon)
       this.weapons.set(id, weapon)
     }
   }
@@ -86,12 +100,44 @@ export class Avatar {
     const turn = (share: number) => new THREE.Quaternion().setFromAxisAngle(UP_AXIS, towardsAim * share)
     const sway = Math.sin(this.clock * 1.7) * 0.012
     const aim = new THREE.Quaternion().setFromAxisAngle(PITCH_AXIS, -view.pitch + sway)
-    this.armRest.forEach(([arm, rest]) => arm.quaternion.copy(steady).multiply(turn(ARMS_AIM_SHARE)).multiply(aim).multiply(rest))
     this.head?.quaternion
       .copy(steady)
       .multiply(turn(HEAD_AIM_SHARE))
       .multiply(new THREE.Quaternion().setFromAxisAngle(PITCH_AXIS, -view.pitch * 0.6))
     this.weapons.forEach((weapon, id) => (weapon.visible = id === view.weapon))
+    this.holdWeapon(this.weapons.get(view.weapon), turn(ARMS_AIM_SHARE).multiply(aim))
+  }
+
+  // The weapon follows the aim and the body's bounce; the hands are bent to reach its grips.
+  private holdWeapon(weapon: THREE.Object3D | undefined, aim: THREE.Quaternion): void {
+    const { right, left } = this.arms
+    const rear = weapon?.getObjectByName('grip')
+    const front = weapon?.getObjectByName('support')
+    const twoHanded = Boolean(front)
+    this.holder.position.copy(twoHanded ? HELD_TWO_HANDS : HELD_ONE_HAND)
+    if (front) this.holder.position.z = Math.max(HELD_TWO_HANDS.z, FRONT_HAND_REACH - front.position.z)
+    if (this.hips) this.holder.position.add(this.hips.position).sub(this.hipsRest)
+    this.holder.quaternion.copy(aim)
+    this.group.updateMatrixWorld(true)
+    const groupRotation = this.group.getWorldQuaternion(new THREE.Quaternion())
+    const glove = (anchor: THREE.Object3D) => anchor.getWorldPosition(new THREE.Vector3()).addScaledVector(UP_AXIS, -GLOVE_DROP)
+    const pole = (direction: THREE.Vector3) => direction.clone().applyQuaternion(groupRotation)
+    if (!weapon || !rear) return this.relaxArms()
+    if (right && front) reachWith(right.arm, right.forearm, glove(front), pole(POLE_RIGHT))
+    if (!front && right) reachWith(right.arm, right.forearm, glove(rear), pole(POLE_RIGHT))
+    if (front && left) reachWith(left.arm, left.forearm, glove(rear), pole(POLE_LEFT))
+    if (!front) this.relaxArm(left)
+  }
+
+  private relaxArms(): void {
+    this.relaxArm(this.arms.right)
+    this.relaxArm(this.arms.left)
+  }
+
+  private relaxArm(limb: { arm: THREE.Object3D; forearm: THREE.Object3D } | undefined): void {
+    if (!limb) return
+    limb.arm.quaternion.setFromAxisAngle(PITCH_AXIS, -0.15)
+    limb.forearm.quaternion.setFromAxisAngle(PITCH_AXIS, -0.5)
   }
 
   // Angle between the aim and where the player is heading; going backwards the legs keep facing the aim and run in reverse.
@@ -111,6 +157,8 @@ export class Avatar {
     if (this.dead) return
     this.dead = true
     this.deadFor = 0
+    const hand = this.group.getObjectByName('hand_r')
+    this.weapons.forEach((weapon) => weapon.visible && hand?.attach(weapon))
     this.play('death', true)
   }
 

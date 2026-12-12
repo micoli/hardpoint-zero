@@ -98,8 +98,8 @@ const pitch = (node: string, times: number[], degrees: number[]): Track => rotat
 
 const offsets = (node: string, times: number[], values: [number, number, number][]): Track => ({ node, path: 'translation', times, values })
 
-// Tactical stance: the body is turned so the left shoulder leads, while arms and head keep aiming straight ahead.
-const BLADE = { hips: -14, spine: -26 }
+// Tactical stance: the body is turned so the right shoulder leads, while arms and head keep aiming straight ahead.
+const BLADE = { hips: 14, spine: 26 }
 
 const KEYS = 16
 const keys = (period: number) => Array.from({ length: KEYS + 1 }, (_, i) => (i / KEYS) * period)
@@ -180,12 +180,12 @@ const pose = (name: string, base: Stance, breath: number): Clip => {
   return {
     name,
     tracks: [
-      pitch('thigh_r', times, [base.thigh + 9, base.thigh + 9, base.thigh + 9]),
-      pitch('thigh_l', times, [base.thigh - 12, base.thigh - 12, base.thigh - 12]),
-      pitch('shin_r', times, [base.shin + 12, base.shin + 12, base.shin + 12]),
-      pitch('shin_l', times, [base.shin + 14, base.shin + 14, base.shin + 14]),
-      pitch('foot_r', times, [-0.9 * (base.thigh + base.shin + 21), -0.9 * (base.thigh + base.shin + 21), -0.9 * (base.thigh + base.shin + 21)]),
-      pitch('foot_l', times, [-0.9 * (base.thigh + base.shin + 2), -0.9 * (base.thigh + base.shin + 2), -0.9 * (base.thigh + base.shin + 2)]),
+      pitch('thigh_r', times, [base.thigh - 12, base.thigh - 12, base.thigh - 12]),
+      pitch('thigh_l', times, [base.thigh + 9, base.thigh + 9, base.thigh + 9]),
+      pitch('shin_r', times, [base.shin + 14, base.shin + 14, base.shin + 14]),
+      pitch('shin_l', times, [base.shin + 12, base.shin + 12, base.shin + 12]),
+      pitch('foot_r', times, [-0.9 * (base.thigh + base.shin + 2), -0.9 * (base.thigh + base.shin + 2), -0.9 * (base.thigh + base.shin + 2)]),
+      pitch('foot_l', times, [-0.9 * (base.thigh + base.shin + 21), -0.9 * (base.thigh + base.shin + 21), -0.9 * (base.thigh + base.shin + 21)]),
       offsets('hips', times, [
         [-0.012 * relax, 0, -base.drop],
         [-0.012 * relax, 0, -base.drop - 0.006],
