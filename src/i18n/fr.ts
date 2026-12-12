@@ -54,6 +54,8 @@ export const fr = {
   profiles: { mouse: 'Souris', trackpad: 'Trackpad', touch: 'Tactile' } satisfies Record<InputProfile, string>,
   inputProfile: 'Profil d’entrée',
   inputProfileHint: 'Chaque profil garde sa sensibilité et ses touches.',
+  trackpadSpeed: 'Vitesse du trackpad',
+  trackpadPresets: { light: 'Léger', medium: 'Moyen', strong: 'Fort', high: 'Élevé', max: 'Max' },
   sensitivity: 'Sensibilité',
   smoothing: 'Lissage',
   acceleration: 'Accélération',

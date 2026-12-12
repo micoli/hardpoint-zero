@@ -5,7 +5,7 @@ Team-based first-person shooter in the browser, host-authoritative and peer-to-p
 ## Platforms and controls
 
 - Desktop and mobile. Three input profiles: mouse, trackpad, touch (touch chosen by default on a touch screen without keyboard); each keeps its own sensitivity and bindings.
-- Every action, mouse buttons included, can be bound to a key. Trackpad defaults: fire on `J` as well as click, scope on `K`, scope and crouch toggled rather than held, light smoothing and an adjustable acceleration curve.
+- Every action, mouse buttons included, can be bound to a key. Fire on `J` as well as click in every profile. Trackpad defaults: scope on `K`, scope and crouch toggled rather than held, light smoothing and an adjustable acceleration curve.
 - Touch: left virtual stick to move, right half of the screen to aim, buttons to fire, jump, crouch, reload, switch weapon and use. No gyroscope.
 - Aim assist for touch and trackpad, on by default, the host can turn it off. Mixed matches.
 

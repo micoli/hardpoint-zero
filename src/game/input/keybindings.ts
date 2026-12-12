@@ -17,7 +17,7 @@ const MOUSE: Bindings = {
   jump: ['Space', ''],
   crouch: ['KeyC', ''],
   walk: ['ShiftLeft', ''],
-  fire: ['Mouse0', ''],
+  fire: ['Mouse0', 'KeyJ'],
   reload: ['KeyR', ''],
   primary: ['Digit1', ''],
   secondary: ['Digit2', ''],
@@ -26,8 +26,8 @@ const MOUSE: Bindings = {
   scoreboard: ['Tab', ''],
 }
 
-// Holding a click while sliding a finger is awkward on a trackpad: firing has a key of its own.
-const TRACKPAD: Bindings = { ...MOUSE, fire: ['Mouse0', 'KeyJ'], next: ['KeyE', ''], previous: ['KeyQ', ''] }
+// Scrolling a trackpad is too easy to set off by accident to change weapons.
+const TRACKPAD: Bindings = { ...MOUSE, next: ['KeyE', ''], previous: ['KeyQ', ''] }
 
 export const DEFAULT_BINDINGS: Record<InputProfile, Bindings> = { mouse: MOUSE, trackpad: TRACKPAD, touch: MOUSE }
 

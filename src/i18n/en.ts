@@ -52,6 +52,8 @@ export const en: Messages = {
   profiles: { mouse: 'Mouse', trackpad: 'Trackpad', touch: 'Touch' },
   inputProfile: 'Input profile',
   inputProfileHint: 'Each profile keeps its own sensitivity and keys.',
+  trackpadSpeed: 'Trackpad speed',
+  trackpadPresets: { light: 'Light', medium: 'Medium', strong: 'Strong', high: 'High', max: 'Max' },
   sensitivity: 'Sensitivity',
   smoothing: 'Smoothing',
   acceleration: 'Acceleration',

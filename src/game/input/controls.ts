@@ -17,12 +17,16 @@ export interface InputFrame {
   scoreboard: boolean
 }
 
+const inDialog = () => document.querySelector('dialog[open]') !== null
+
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
 // Keyboard, mouse or trackpad with the pointer locked on the game, and the touch controls.
 export class Controls {
   locked = false
+  // Playing without the pointer locked, where the page may not lock it: the cursor stays visible and moving it turns the view.
+  private free = false
   private readonly held = new Set<Command>()
   // Presses since the last sample, so a press released within one frame still counts.
   private readonly tapped = new Set<Command>()
@@ -41,6 +45,8 @@ export class Controls {
   ) {
     this.on(window, 'keydown', (event: KeyboardEvent) => {
       if (isTyping(event.target)) return
+      if (event.code === 'Escape' && this.free) return this.setFree(false)
+      if (this.free && inDialog()) return
       const command = commandOf(getBindings(), event.code)
       if (!command) return
       if (this.locked || command === 'scoreboard') event.preventDefault()
@@ -52,6 +58,8 @@ export class Controls {
     })
     this.on(window, 'mousedown', (event: MouseEvent) => {
       if (!this.locked) return
+      // Without the lock, only clicks on the game itself are shots.
+      if (this.free && event.target !== element) return
       const command = commandOf(getBindings(), `Mouse${event.button}`)
       if (command) this.press(command)
     })
@@ -71,7 +79,9 @@ export class Controls {
     })
     this.on(element, 'contextmenu', (event: Event) => event.preventDefault())
     this.on(window, 'blur', () => this.held.clear())
+    this.on(document, 'pointerlockerror', () => this.setFree(true))
     this.on(document, 'pointerlockchange', () => {
+      this.free = false
       this.locked = document.pointerLockElement === element
       if (!this.locked) this.held.clear()
       this.filter.reset()
@@ -84,13 +94,24 @@ export class Controls {
     // Raw input skips the system's acceleration where the browser offers it.
     const request = this.element.requestPointerLock as (options?: { unadjustedMovement?: boolean }) => Promise<void> | void
     const raw = getPreferences().profile === 'mouse'
-    void Promise.resolve(request.call(this.element, raw ? { unadjustedMovement: true } : undefined)).catch(() =>
-      this.element.requestPointerLock(),
-    )
+    const attempt = (options?: { unadjustedMovement?: boolean }) => Promise.resolve().then(() => request.call(this.element, options))
+    void attempt(raw ? { unadjustedMovement: true } : undefined)
+      .catch(() => attempt())
+      .catch(() => this.setFree(true))
   }
 
   unlock(): void {
+    if (this.free) this.setFree(false)
     if (document.pointerLockElement === this.element) document.exitPointerLock()
+  }
+
+  private setFree(free: boolean): void {
+    if (this.free === free) return
+    this.free = free
+    this.locked = free
+    if (!free) this.held.clear()
+    this.filter.reset()
+    this.onLockChange(free)
   }
 
   sample(dt: number): InputFrame {
@@ -99,11 +120,12 @@ export class Controls {
     const touch = this.touch
     const axis = (plus: Command, minus: Command) => (this.held.has(plus) ? 1 : 0) - (this.held.has(minus) ? 1 : 0)
     const keyboardMove: [number, number] = [axis('right', 'left'), axis('forward', 'back')]
-    const move: [number, number] = profile === 'touch' ? [...touch.move] : keyboardMove
+    // A keyboard works with every profile, a touch screen with a keyboard attached included.
+    const move: [number, number] = touch.move[0] || touch.move[1] ? [...touch.move] : keyboardMove
 
     const modes = preferences.holdModes[profile]
-    const crouch = profile === 'touch' ? touch.crouch : modes.crouch === 'toggle' ? this.toggled.crouch : this.held.has('crouch')
-    const walk = profile === 'touch' ? touch.walk : modes.walk === 'toggle' ? this.toggled.walk : this.held.has('walk')
+    const crouch = touch.crouch || (modes.crouch === 'toggle' ? this.toggled.crouch : this.held.has('crouch'))
+    const walk = touch.walk || (modes.walk === 'toggle' ? this.toggled.walk : this.held.has('walk'))
     const down = (command: Command) => this.held.has(command) || this.tapped.has(command)
     let buttons = 0
     if (down('jump') || touch.jump || touch.taps.jump) buttons |= BUTTONS.jump

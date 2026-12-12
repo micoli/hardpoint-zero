@@ -18,11 +18,12 @@ describe('keybindings', () => {
 
   it('binds mouse buttons and refuses Escape', () => {
     expect(bind(defaults, 'fire', 1, 'Mouse2').fire).toEqual(['Mouse0', 'Mouse2'])
+    expect(commandOf(bind(defaults, 'fire', 1, 'Mouse2'), 'KeyJ')).toBeUndefined()
     expect(bind(defaults, 'fire', 1, 'Escape')).toBe(defaults)
   })
 
-  it('gives the trackpad a key to fire with', () => {
-    expect(DEFAULT_BINDINGS.trackpad.fire).toContain('KeyJ')
+  it('gives every profile a key to fire with', () => {
+    Object.values(DEFAULT_BINDINGS).forEach((bindings) => expect(bindings.fire).toContain('KeyJ'))
   })
 
   it('labels keys readably', () => {

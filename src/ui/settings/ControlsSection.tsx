@@ -1,5 +1,5 @@
 import { INPUT_PROFILES } from '../../game/input/profiles'
-import { LIMITS, setPreferences, type HoldModes } from '../../game/preferences'
+import { LIMITS, presetOf, setPreferences, TRACKPAD_PRESETS, type HoldModes, type TrackpadPreset } from '../../game/preferences'
 import { useI18n } from '../../i18n/language'
 import { SettingChoice } from './SettingChoice'
 import { SettingSlider } from './SettingSlider'
@@ -21,6 +21,15 @@ export const ControlsSection = () => {
       <h4>{t.controls}</h4>
       <SettingChoice label={t.inputProfile} value={profile} choices={INPUT_PROFILES} format={(choice) => t.profiles[choice]} onChange={(next) => setPreferences({ profile: next })} />
       <p className="setting-note">{t.inputProfileHint}</p>
+      {profile === 'trackpad' && (
+        <SettingChoice
+          label={t.trackpadSpeed}
+          value={presetOf(preferences.sensitivity.trackpad)}
+          choices={Object.keys(TRACKPAD_PRESETS) as TrackpadPreset[]}
+          format={(preset) => t.trackpadPresets[preset]}
+          onChange={(preset) => setPreferences({ sensitivity: { ...preferences.sensitivity, trackpad: TRACKPAD_PRESETS[preset] } })}
+        />
+      )}
       <SettingSlider
         label={t.sensitivity}
         value={preferences.sensitivity[profile]}

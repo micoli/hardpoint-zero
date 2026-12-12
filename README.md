@@ -8,7 +8,7 @@ Work in progress: free-for-all deathmatch on Saltworks with a rifle and a pistol
 
 ## Controls
 
-`W` `A` `S` `D` (`Z` `Q` `S` `D` on AZERTY) to move, the mouse to aim, left click to fire, `R` to reload, `Space` to jump, `C` to crouch, `Shift` to walk, `1` `2`, `Q` `E` or the wheel to change weapon, `Tab` for the scores. With the trackpad profile, `J` also fires and crouch and walk toggle. On touch screens, the left thumb moves and the right one aims. Every key except `Escape` can be changed in the menu, under Key bindings, separately for each input profile; the choice is kept on the device.
+`W` `A` `S` `D` (`Z` `Q` `S` `D` on AZERTY) to move, the mouse to aim, left click or `J` to fire, `R` to reload, `Space` to jump, `C` to crouch, `Shift` to walk, `1` `2`, `Q` `E` or the wheel to change weapon, `Tab` for the scores. With the trackpad profile, crouch and walk toggle. On touch screens, the left thumb moves and the right one aims. Every key except `Escape` can be changed in the menu, under Key bindings, separately for each input profile; the choice is kept on the device.
 
 ## Playing on phones
 

@@ -1,6 +1,7 @@
 interface Props<T extends string | number> {
   label: string
-  value: T
+  // Null when the current value is none of the choices.
+  value: T | null
   choices: readonly T[]
   format?: (choice: T) => string
   onChange?: (choice: T) => void
@@ -11,7 +12,7 @@ export const SettingChoice = <T extends string | number>({ label, value, choices
     return (
       <div className="row">
         <span>{label}</span>
-        <strong>{format(value)}</strong>
+        <strong>{value === null ? '' : format(value)}</strong>
       </div>
     )
   }

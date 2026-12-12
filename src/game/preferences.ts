@@ -29,6 +29,13 @@ export interface Preferences {
   showStats: boolean
 }
 
+export const TRACKPAD_PRESETS = { light: 0.6, medium: 1, strong: 1.5, high: 2.2, max: 3 } as const
+
+export type TrackpadPreset = keyof typeof TRACKPAD_PRESETS
+
+export const presetOf = (sensitivity: number): TrackpadPreset | null =>
+  (Object.keys(TRACKPAD_PRESETS) as TrackpadPreset[]).find((preset) => Math.abs(TRACKPAD_PRESETS[preset] - sensitivity) < 0.001) ?? null
+
 export const LIMITS = {
   sensitivity: [0.2, 3],
   smoothing: [0, 0.8],
