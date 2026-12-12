@@ -258,3 +258,6 @@ h4 { margin: 0; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; 
 .round-result span { color: var(--muted); }
 .scoreboard table + table { margin-top: 0.8rem; }
 .touch-button.use { right: 7.4rem; top: 35%; width: 3rem; height: 3rem; }
+
+.skins { display: grid; gap: 0.6rem; }
+.skins .swatches button { width: 2rem; height: 2rem; }

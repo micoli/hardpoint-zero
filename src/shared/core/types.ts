@@ -14,6 +14,7 @@ export interface RosterEntry {
   id: string
   name: string
   color: string
+  skin: string | null
   connected: boolean
   kills: number
   deaths: number
@@ -137,4 +138,4 @@ export interface Snapshot {
   events: GameEvent[]
 }
 
-export type Action = { kind: 'rename'; name: string } | { kind: 'buy'; item: Item }
+export type Action = { kind: 'rename'; name: string } | { kind: 'skin'; skin: string } | { kind: 'buy'; item: Item }

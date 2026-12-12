@@ -4,7 +4,7 @@ import type { Session, SessionState } from '../../net/session'
 import type { Settings } from '../../shared/core/settings'
 import type { Team } from '../../shared/core/teams'
 import type { ObjectiveView, Phase, RosterEntry, RoundView, Snapshot } from '../../shared/core/types'
-import { savePlayerName } from '../common/playerStorage'
+import { loadPlayerSkin, savePlayerName, savePlayerSkin } from '../common/playerStorage'
 import { EndScreen } from '../end/EndScreen'
 import { Hud } from '../hud/Hud'
 import type { MatchInfo } from '../hud/matchInfo'
@@ -69,10 +69,21 @@ export const GameScreen = ({ session, code, rejoin, active, shareable, onQuit, o
 
   useEffect(() => game?.setActive(active), [game, active])
 
+  const seated = meta !== null
+  useEffect(() => {
+    const saved = loadPlayerSkin()
+    if (seated && saved) session.act({ kind: 'skin', skin: saved })
+  }, [seated, session])
+
   const self = meta?.roster.find((player) => player.id === meta.selfId)
   const rename = (name: string) => {
     savePlayerName(name)
     session.act({ kind: 'rename', name })
+  }
+
+  const pickSkin = (skin: string) => {
+    savePlayerSkin(skin)
+    session.act({ kind: 'skin', skin })
   }
 
   return (
@@ -82,7 +93,7 @@ export const GameScreen = ({ session, code, rejoin, active, shareable, onQuit, o
         <>
           <Hud store={game.hud} phase={meta.phase} clock={meta.clock} match={matchOf(meta)} roster={meta.roster} selfId={meta.selfId} />
           <PlayLayer game={game} phase={meta.phase} />
-          {meta.phase === 'lobby' && <LobbyPanel roster={meta.roster} selfId={meta.selfId} host={meta.host} settings={meta.settings} controls={session.controls} />}
+          {meta.phase === 'lobby' && <LobbyPanel roster={meta.roster} selfId={meta.selfId} host={meta.host} settings={meta.settings} controls={session.controls} onSkin={pickSkin} />}
           {meta.phase === 'ended' && <EndScreen roster={meta.roster} selfId={meta.selfId} winner={meta.winner} winnerTeam={meta.winnerTeam} scores={meta.settings.mode === 'deathmatch' ? undefined : meta.scores} controls={session.controls} />}
         </>
       )}

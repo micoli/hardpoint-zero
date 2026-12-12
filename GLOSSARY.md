@@ -138,7 +138,7 @@ _Avoid_: Minimap
 
 **Skin**:
 The look a player picks for their character, with no effect on play.
-_Avoid_: Outfit, costume
+_Avoid_: Costume
 
 ### World
 

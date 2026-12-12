@@ -5,6 +5,7 @@ import type { RosterEntry } from '../../shared/core/types'
 import type { Settings } from '../../shared/core/settings'
 import { SettingsPanel } from '../settings/SettingsPanel'
 import { LobbyMatchTab } from './LobbyMatchTab'
+import { LobbySkinsTab } from './LobbySkinsTab'
 import { LobbyPlayersTab } from './LobbyPlayersTab'
 import { LobbyTabBar } from './LobbyTabBar'
 import type { LobbyTab } from './lobbyTabs'
@@ -15,12 +16,14 @@ interface Props {
   host: string
   settings: Settings
   controls?: HostControls
+  onSkin?: (skin: string) => void
   initialTab?: LobbyTab
 }
 
-export const LobbyPanel = ({ roster, selfId, host, settings, controls, initialTab = 'players' }: Props) => {
+export const LobbyPanel = ({ roster, selfId, host, settings, controls, onSkin, initialTab = 'players' }: Props) => {
   const { t } = useI18n()
   const [tab, setTab] = useState<LobbyTab>(initialTab)
+  const self = roster.find((player) => player.id === selfId)
   const present = roster.filter((player) => player.connected).length
 
   return (
@@ -33,6 +36,7 @@ export const LobbyPanel = ({ roster, selfId, host, settings, controls, initialTa
       <LobbyTabBar current={tab} onSelect={setTab} />
       <div className="lobby-tab-panel" id="lobby-tab-panel" role="tabpanel" aria-labelledby={`lobby-tab-${tab}`}>
         {tab === 'players' && <LobbyPlayersTab roster={roster} selfId={selfId} host={host} />}
+        {tab === 'skins' && <LobbySkinsTab team={settings.mode === 'deathmatch' ? null : (self?.team ?? null)} current={self?.skin ?? null} onPick={onSkin} />}
         {tab === 'match' && <LobbyMatchTab settings={settings} onChange={controls?.configure} />}
         {tab === 'settings' && <SettingsPanel />}
       </div>

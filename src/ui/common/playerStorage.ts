@@ -1,6 +1,7 @@
 import { readItem, writeItem } from '../../game/storage'
 
 const NAME_KEY = 'playerName'
+const SKIN_KEY = 'playerSkin'
 const tokenKey = (code: string) => `playerToken:${code}`
 
 export const savePlayerName = (name: string) => writeItem(NAME_KEY, name)
@@ -12,6 +13,10 @@ export const loadPlayerName = (): string => {
   savePlayerName(name)
   return name
 }
+
+export const savePlayerSkin = (skin: string) => writeItem(SKIN_KEY, skin)
+
+export const loadPlayerSkin = (): string | null => readItem(SKIN_KEY)
 
 export const savePlayerToken = (code: string, token: string) => writeItem(tokenKey(code), token)
 

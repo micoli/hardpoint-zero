@@ -3,6 +3,7 @@ import { BOT_NAMES } from '../bot/names'
 import { mapOf, solidsOf, type GameMap, type GameMode, type Site } from '../map/map'
 import { raycast } from '../physics/box'
 import { pressed, sanitizeCmd, type Cmd } from './cmd'
+import { resolveSkin } from './skins'
 import { CAPTURE_LIMIT, FLAG_RESPAWN_SECONDS, FLAG_RETURN_SECONDS, FLAG_TOUCH_RANGE, freshFlag, sendHome, stateOf as flagStateOf, type Flag } from './flags'
 import { follow, freshHostage, HOSTAGE_PENALTY, HOSTAGE_USE_SECONDS, stateOf, type Hostage } from './hostages'
 import { BLAST_DAMAGE, BLAST_RADIUS, DEFUSE_KIT_SECONDS, DEFUSE_SECONDS, FUSE_SECONDS, noBomb, PICKUP_RANGE, PLANT_SECONDS, USE_MAX_SPEED, USE_RANGE, type Bomb } from './bomb'
@@ -62,6 +63,7 @@ export interface Player {
   id: string
   name: string
   color: string
+  skin: string | null
   joined: number
   connected: boolean
   kills: number
@@ -210,6 +212,7 @@ export class World {
       id,
       name: cleanName(name) || 'Player',
       color: PLAYER_COLORS.find((color) => !taken.has(color)) ?? PLAYER_COLORS[0]!,
+      skin: null,
       joined: ++this.joins,
       connected: true,
       kills: 0,
@@ -261,6 +264,13 @@ export class World {
       player.team = team
       counts[team]++
     })
+  }
+
+  setSkin(id: string, skin: string): void {
+    const player = this.players.get(id)
+    if (!player || typeof skin !== 'string') return
+    player.skin = skin
+    this.revision++
   }
 
   rename(id: string, name: string): void {
@@ -424,7 +434,11 @@ export class World {
       round: this.round,
       objective: this.objectiveView(),
       roster: this.roster().map(
-        ({ id, name, color, connected, kills, deaths, bot, team }): RosterEntry => ({ id, name, color: team ? TEAM_COLORS[team] : color, connected, kills, deaths, bot, team }),
+        (player): RosterEntry => {
+          const skin = resolveSkin(player.skin, player.team)
+          const { id, name, connected, kills, deaths, bot, team } = player
+          return { id, name, color: skin?.color ?? player.color, skin: skin?.id ?? null, connected, kills, deaths, bot, team }
+        },
       ),
       players: this.roster()
         .filter((player) => player.alive)
@@ -517,7 +531,7 @@ export class World {
     world.grenades = save.grenades ?? []
     world.smokes = save.smokes ?? []
     save.players.forEach((player) =>
-      world.players.set(player.id, { ...player, bot: player.bot === true, ack: 0, budget: MAX_BUDGET, team: player.team ?? null, defuser: player.defuser === true, using: false, useFor: 0, kit: { ...player.kit, defuser: player.kit.defuser === true } }),
+      world.players.set(player.id, { ...player, bot: player.bot === true, ack: 0, budget: MAX_BUDGET, team: player.team ?? null, skin: player.skin ?? null, defuser: player.defuser === true, using: false, useFor: 0, kit: { ...player.kit, defuser: player.kit.defuser === true } }),
     )
     return world
   }
