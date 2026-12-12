@@ -1,105 +1,39 @@
-import type { Cmd } from '../shared/core/cmd'
-import type { Action } from '../shared/core/types'
-import { GuestSession } from './guestSession'
-import { HostSession, type HostStart } from './hostSession'
-import type { HostControls, Session, SessionState } from './session'
-import type { Arrival, Message, Transport, TransportHandlers } from './transport'
+import { PeerSession, type HostStart, type Persist as PeerPersist } from '@micoli/p2p-game'
+import { STEP_SECONDS } from '../shared/core/movement'
+import type { GameProtocol } from './protocol'
+import type { SavedGame } from './savedGame'
+import type { HostControls, Session } from './session'
+import type { Arrival, Transport } from './transport'
+import { worldGames, type WorldGame } from './worldGame'
+
+// Two snapshots' worth at the usual rate: the next one is nearly always there before it is needed.
+const GUEST_INTERPOLATION_DELAY = 0.1
+
+export type Persist = PeerPersist<GameProtocol>
 
 // A player's session for the whole game, switching between host and guest as the host migrates.
-export class GameSession implements Session {
-  private current: Session
-  private handlers: TransportHandlers | null = null
-  private readonly relay: Transport
-  private readonly listeners = new Set<(state: SessionState) => void>()
-  private unsubscribe: () => void = () => {}
-
-  private constructor(
-    private readonly transport: Transport,
-    private readonly arrival: Arrival,
-    hosting: boolean,
-  ) {
-    this.relay = {
-      selfId: () => transport.selfId(),
-      listen: (handlers) => (this.handlers = handlers),
-      send: (message, target) => transport.send(message, target),
-      leave: () => {},
-      ping: transport.ping,
-    }
-    transport.listen({
-      message: (message, from) => this.handlers?.message(message, from),
-      peerJoin: (peerId) => this.handlers?.peerJoin(peerId),
-      peerLeave: (peerId) => this.handlers?.peerLeave(peerId),
-    })
-    this.current = hosting ? this.host(arrival) : this.guest()
-    this.follow()
+export class GameSession extends PeerSession<GameProtocol, WorldGame> implements Session {
+  private constructor(transport: Transport, arrival: Arrival, start: HostStart<GameProtocol> | null, persist?: Persist) {
+    super(transport, arrival, start, { factory: worldGames, persist })
   }
 
-  static host(transport: Transport, arrival: Arrival): GameSession {
-    return new GameSession(transport, arrival, true)
+  static host(transport: Transport, arrival: Arrival, persist?: Persist): GameSession {
+    return new GameSession(transport, arrival, arrival, persist)
+  }
+
+  static resume(transport: Transport, arrival: Arrival, { replica, selfId }: SavedGame, persist?: Persist): GameSession {
+    return new GameSession(transport, arrival, { replica, selfId }, persist)
   }
 
   static join(transport: Transport, arrival: Arrival): GameSession {
-    return new GameSession(transport, arrival, false)
+    return new GameSession(transport, arrival, null)
   }
 
-  get controls(): HostControls | undefined {
-    return this.current.controls
-  }
-
-  get hosting(): boolean {
-    return this.current instanceof HostSession
+  override get controls(): HostControls | undefined {
+    return super.controls as HostControls | undefined
   }
 
   get interpolationDelay(): number {
-    return this.current.interpolationDelay
-  }
-
-  subscribe(listener: (state: SessionState) => void) {
-    this.listeners.add(listener)
-    return () => void this.listeners.delete(listener)
-  }
-
-  sendCmds(cmds: Cmd[]): void {
-    this.current.sendCmds(cmds)
-  }
-
-  act(action: Action): void {
-    this.current.act(action)
-  }
-
-  latency(): Promise<number | null> {
-    return this.current.latency?.() ?? Promise.resolve(null)
-  }
-
-  leave() {
-    this.unsubscribe()
-    this.current.leave()
-    return this.transport.leave()
-  }
-
-  private host(start: HostStart): HostSession {
-    return new HostSession(this.relay, start, { demoted: (message, from) => this.demote(message, from) })
-  }
-
-  private guest(): GuestSession {
-    return new GuestSession(this.relay, this.arrival, {
-      promoted: (replica, selfId) => this.switchTo(() => this.host({ replica, selfId })),
-    })
-  }
-
-  private demote(message: Message, from: string): void {
-    this.switchTo(() => this.guest())
-    this.handlers?.message(message, from)
-  }
-
-  private switchTo(next: () => Session): void {
-    this.unsubscribe()
-    void this.current.leave()
-    this.current = next()
-    this.follow()
-  }
-
-  private follow(): void {
-    this.unsubscribe = this.current.subscribe((state) => this.listeners.forEach((listener) => listener(state)))
+    return this.hosting ? STEP_SECONDS * 2 : GUEST_INTERPOLATION_DELAY
   }
 }

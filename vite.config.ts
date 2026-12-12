@@ -16,4 +16,5 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), mode === 'lan' && basicSsl()],
   define: { __RELEASE_NAME__: JSON.stringify(mode === 'production' ? commit() : `${commit()}-dev`) },
   build: { sourcemap: 'hidden' },
+  test: { server: { deps: { inline: ['@micoli/p2p-game'] } } },
 }))

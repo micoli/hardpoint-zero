@@ -317,7 +317,7 @@ export class ClientGame {
 
   private flush(now: number): void {
     if (this.outbox.length === 0 || now - this.sentAt < SEND_EVERY_SECONDS) return
-    this.session.sendCmds(this.outbox)
+    this.session.sendInput(this.outbox)
     this.outbox = []
     this.sentAt = now
   }
