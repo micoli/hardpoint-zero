@@ -1,0 +1,76 @@
+import type { WeaponId } from '../shared/core/weapons'
+
+export interface KillEntry {
+  id: number
+  killer: string | null
+  victim: string
+  weapon: WeaponId | null
+  head: boolean
+}
+
+export interface DamageMark {
+  id: number
+  // Direction the damage came from, in radians clockwise from straight ahead.
+  angle: number
+}
+
+export interface HudState {
+  locked: boolean
+  alive: boolean
+  health: number
+  respawnIn: number
+  protectedFor: number
+  weapon: WeaponId
+  ammo: number
+  reserve: number
+  reloading: boolean
+  // Crosshair gap, in pixels.
+  spread: number
+  killFeed: KillEntry[]
+  hit: { id: number; head: boolean; kill: boolean }
+  damage: DamageMark[]
+  scoreboard: boolean
+  killedBy: string | null
+  fps: number
+  ping: number | null
+}
+
+export const INITIAL_HUD: HudState = {
+  locked: false,
+  alive: false,
+  health: 0,
+  respawnIn: 0,
+  protectedFor: 0,
+  weapon: 'rifle',
+  ammo: 0,
+  reserve: 0,
+  reloading: false,
+  spread: 6,
+  killFeed: [],
+  hit: { id: 0, head: false, kill: false },
+  damage: [],
+  scoreboard: false,
+  killedBy: null,
+  fps: 0,
+  ping: null,
+}
+
+// Fed every frame by the game, read by the interface: only real changes wake React up.
+export class HudStore {
+  private state: HudState = INITIAL_HUD
+  private readonly listeners = new Set<() => void>()
+
+  get = (): HudState => this.state
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    return () => void this.listeners.delete(listener)
+  }
+
+  set(changes: Partial<HudState>): void {
+    const changed = (Object.keys(changes) as (keyof HudState)[]).some((key) => changes[key] !== this.state[key])
+    if (!changed) return
+    this.state = { ...this.state, ...changes }
+    this.listeners.forEach((listener) => listener())
+  }
+}

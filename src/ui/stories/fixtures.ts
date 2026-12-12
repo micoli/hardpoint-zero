@@ -1,0 +1,21 @@
+import { HudStore, INITIAL_HUD, type HudState } from '../../game/hudStore'
+import type { HostControls } from '../../net/session'
+import { DEFAULT_SETTINGS } from '../../shared/core/settings'
+import type { RosterEntry } from '../../shared/core/types'
+
+export const ROSTER: RosterEntry[] = [
+  { id: 'a', name: 'Kestrel', color: '#e4572e', connected: true, kills: 12, deaths: 4 },
+  { id: 'b', name: 'Mako', color: '#4ea5d9', connected: true, kills: 9, deaths: 7 },
+  { id: 'c', name: 'Juniper', color: '#7bc950', connected: true, kills: 5, deaths: 9 },
+  { id: 'd', name: 'Ostrander', color: '#f2c14e', connected: false, kills: 2, deaths: 8 },
+]
+
+export const SETTINGS = DEFAULT_SETTINGS
+
+export const CONTROLS: HostControls = { start: () => {}, backToLobby: () => {}, configure: () => {} }
+
+export const hudStore = (changes: Partial<HudState> = {}) => {
+  const store = new HudStore()
+  store.set({ ...INITIAL_HUD, alive: true, health: 100, ammo: 30, reserve: 90, ...changes })
+  return store
+}

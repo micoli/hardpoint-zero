@@ -1,0 +1,7 @@
+node_modules
+dist
+.ssh
+TODO.md
+.vitest/
+.env
+storybook-static
