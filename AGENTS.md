@@ -13,7 +13,7 @@ Use the terms of [GLOSSARY.md](GLOSSARY.md) and avoid the words it lists under `
 - `src/game`: Three.js rendering, audio and input.
 - `src/ui`: React screens and windows, one folder per feature.
 - `src/i18n`: `en.ts` and `fr.ts`, kept in step.
-- `tools/`: GLB viewer and the generator of the models in `public/models` (do not edit those by hand).
+- `tools/`: GLB viewer, the map editor (writes `src/shared/map/maps/*.json`, which every map must pass `validateMap` for) and the generator of the models in `public/models` (do not edit those by hand).
 
 ## Rules of the architecture
 
@@ -30,7 +30,7 @@ Run `npm test` and `npm run build` before finishing a change, and `npm run sim` 
 
 ## Dev servers
 
-Pitchfork daemons of [pitchfork.toml](pitchfork.toml), namespace `hz`: `dev`, `lan`, `glb-viewer`, `storybook`. Start with `pitchfork start hz/<name>` or the pitchfork MCP server; [.claude/launch.json](.claude/launch.json) goes through `tools/pitchfork-preview.sh`. A server already running belongs to the user: reuse it, never stop it unless you started it.
+Pitchfork daemons of [pitchfork.toml](pitchfork.toml), namespace `hz`: `dev`, `lan`, `glb-viewer`, `map-editor`, `storybook`. Start with `pitchfork start hz/<name>` or the pitchfork MCP server; [.claude/launch.json](.claude/launch.json) goes through `tools/pitchfork-preview.sh`. A server already running belongs to the user: reuse it, never stop it unless you started it.
 
 ## Conventions
 

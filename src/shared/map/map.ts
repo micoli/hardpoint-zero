@@ -2,7 +2,6 @@ import type { Team } from '../core/teams'
 import type { Vec3 } from '../core/vec'
 import type { Box } from '../physics/box'
 import { PROPS, type PropModel } from './props'
-import saltworks from './maps/saltworks.json'
 
 export const MATERIALS = ['concrete', 'brick', 'metal', 'wood', 'sand', 'tile'] as const
 
@@ -50,7 +49,10 @@ export interface GameMap {
   flags?: Partial<Record<Team, Vec3>>
 }
 
-export const MAPS: Record<string, GameMap> = Object.fromEntries([saltworks as GameMap].map((map) => [map.id, map]))
+// Every JSON file of the maps folder is a map, so that a saved map needs no registration.
+const files = import.meta.glob<GameMap>('./maps/*.json', { eager: true, import: 'default' })
+
+export const MAPS: Record<string, GameMap> = Object.fromEntries(Object.values(files).map((map) => [map.id, map]))
 
 export const DEFAULT_MAP = 'saltworks'
 

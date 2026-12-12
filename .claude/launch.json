@@ -3,6 +3,7 @@
   "configurations": [
     { "name": "game", "runtimeExecutable": "tools/pitchfork-preview.sh", "runtimeArgs": ["hz/dev"], "port": 5180 },
     { "name": "glb-viewer", "runtimeExecutable": "tools/pitchfork-preview.sh", "runtimeArgs": ["hz/glb-viewer"], "port": 5192 },
+    { "name": "map-editor", "runtimeExecutable": "tools/pitchfork-preview.sh", "runtimeArgs": ["hz/map-editor"], "port": 5194 },
     { "name": "storybook", "runtimeExecutable": "tools/pitchfork-preview.sh", "runtimeArgs": ["hz/storybook"], "port": 6016 },
     { "name": "lan", "runtimeExecutable": "tools/pitchfork-preview.sh", "runtimeArgs": ["hz/lan"], "port": 4183, "url": "https://localhost:4183" }
   ]

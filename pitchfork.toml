@@ -26,6 +26,13 @@ ready_http = "http://localhost:5192/"
 boot_start = false
 retry = false
 
+[daemons.map-editor]
+run = "npm run map-editor"
+dir = "."
+ready_http = "http://localhost:5194/"
+boot_start = false
+retry = false
+
 [daemons.storybook]
 run = "npm run storybook -- -p 6016"
 dir = "."
