@@ -11,3 +11,5 @@ type Story = StoryObj<typeof meta>
 export const Killed: Story = {}
 
 export const Fell: Story = { args: { killedBy: null } }
+
+export const WaitingForRound: Story = { args: { waitsForRound: true } }

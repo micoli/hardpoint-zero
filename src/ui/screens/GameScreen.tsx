@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { ClientGame } from '../../game/clientGame'
 import type { Session, SessionState } from '../../net/session'
 import type { Settings } from '../../shared/core/settings'
-import type { Phase, RosterEntry, Snapshot } from '../../shared/core/types'
+import type { Team } from '../../shared/core/teams'
+import type { ObjectiveView, Phase, RosterEntry, RoundView, Snapshot } from '../../shared/core/types'
 import { savePlayerName } from '../common/playerStorage'
 import { EndScreen } from '../end/EndScreen'
 import { Hud } from '../hud/Hud'
+import type { MatchInfo } from '../hud/matchInfo'
 import { LobbyPanel } from '../lobby/LobbyPanel'
 import { TopMenu } from '../menu/TopMenu'
 import { ConnectionNotice } from './ConnectionNotice'
@@ -18,10 +20,16 @@ interface Meta {
   settings: Settings
   clock: number
   winner: string | null
+  winnerTeam: Team | null
+  scores: Record<Team, number>
+  round: RoundView | null
+  objective: ObjectiveView | null
   roster: RosterEntry[]
 }
 
-const metaOf = ({ selfId, host, phase, settings, clock, winner, roster }: Snapshot): Meta => ({ selfId, host, phase, settings, clock, winner, roster })
+const metaOf = ({ selfId, host, phase, settings, clock, winner, winnerTeam, scores, round, objective, roster }: Snapshot): Meta => ({ selfId, host, phase, settings, clock, winner, winnerTeam, scores, round, objective, roster })
+
+const matchOf = ({ settings, scores, round, objective }: Meta): MatchInfo => ({ mode: settings.mode, killLimit: settings.killLimit, scores, round, objective })
 
 interface Props {
   session: Session
@@ -72,10 +80,10 @@ export const GameScreen = ({ session, code, rejoin, active, shareable, onQuit, o
       <div className="viewport" ref={viewport} />
       {game && meta && (
         <>
-          <Hud store={game.hud} phase={meta.phase} clock={meta.clock} killLimit={meta.settings.killLimit} roster={meta.roster} selfId={meta.selfId} />
+          <Hud store={game.hud} phase={meta.phase} clock={meta.clock} match={matchOf(meta)} roster={meta.roster} selfId={meta.selfId} />
           <PlayLayer game={game} phase={meta.phase} />
           {meta.phase === 'lobby' && <LobbyPanel roster={meta.roster} selfId={meta.selfId} host={meta.host} settings={meta.settings} controls={session.controls} />}
-          {meta.phase === 'ended' && <EndScreen roster={meta.roster} selfId={meta.selfId} winner={meta.winner} controls={session.controls} />}
+          {meta.phase === 'ended' && <EndScreen roster={meta.roster} selfId={meta.selfId} winner={meta.winner} winnerTeam={meta.winnerTeam} scores={meta.settings.mode === 'deathmatch' ? undefined : meta.scores} controls={session.controls} />}
         </>
       )}
       <TopMenu code={code} rejoin={rejoin} shareable={shareable} name={self?.name} onRename={meta ? rename : undefined} onQuit={onQuit} />

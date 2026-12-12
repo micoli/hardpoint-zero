@@ -175,6 +175,39 @@ export const blast = (weapon: 'frag' | 'flash' | 'smoke', at: Position, listener
   tone(audio, out, now, 0.5, 0.8, 90, 30)
 }
 
+export const bombBeep = (at: Position, listener: [number, number, number]) => {
+  const audio = ready()
+  if (!audio || !within(at, listener)) return
+  tone(audio, output(audio, at), audio.currentTime, 0.09, 0.5, 1900, 1900)
+}
+
+export const bombBang = (at: Position, listener: [number, number, number]) => {
+  const audio = ready()
+  if (!audio || !within(at, listener)) return
+  const out = output(audio, at)
+  const now = audio.currentTime
+  noise(audio, out, now, 1.6, 1, 'lowpass', 400)
+  noise(audio, out, now, 0.6, 0.8, 'bandpass', 1200, 0.5)
+  tone(audio, out, now, 0.9, 0.9, 70, 25)
+}
+
+// Plant and defuse: two short rising notes.
+export const objectiveCue = (at: Position, listener: [number, number, number]) => {
+  const audio = ready()
+  if (!audio || !within(at, listener)) return
+  const out = output(audio, at)
+  tone(audio, out, audio.currentTime, 0.12, 0.35, 700, 700)
+  tone(audio, out, audio.currentTime + 0.14, 0.2, 0.35, 1050, 1050)
+}
+
+export const roundChime = (won: boolean) => {
+  const audio = ready()
+  if (!audio) return
+  const now = audio.currentTime
+  const notes = won ? [520, 660, 780] : [330, 260]
+  notes.forEach((frequency, i) => tone(audio, master!, now + i * 0.16, 0.25, 0.3, frequency, frequency))
+}
+
 // The ring in the ears of a flashed player.
 export const ringing = () => {
   const audio = ready()

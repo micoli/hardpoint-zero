@@ -247,3 +247,14 @@ h4 { margin: 0; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; 
 .buy-row:disabled { opacity: 0.45; }
 .touch-button.scope { right: 1.5rem; top: 52%; width: 3rem; height: 3rem; }
 .touch-button.buy { right: 1.5rem; top: 69%; width: 3rem; height: 3rem; }
+
+/* Teams and rounds */
+.match-clock.teams div { display: flex; align-items: baseline; gap: 0.8rem; }
+.match-clock.teams b { font-family: var(--mono); font-size: 1.1rem; }
+.objective-banner { position: absolute; top: 4.6rem; left: 50%; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.35rem 0.8rem; border-radius: 0.5rem; background: var(--glass); font-size: 0.9rem; }
+.objective-banner progress { width: 12rem; height: 0.5rem; accent-color: var(--accent); }
+.round-result { position: absolute; top: 30%; left: 50%; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.8rem 1.6rem; border-radius: 0.6rem; background: var(--glass); }
+.round-result strong { font-size: 1.5rem; }
+.round-result span { color: var(--muted); }
+.scoreboard table + table { margin-top: 0.8rem; }
+.touch-button.use { right: 7.4rem; top: 35%; width: 3rem; height: 3rem; }

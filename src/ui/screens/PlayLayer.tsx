@@ -18,7 +18,7 @@ export const PlayLayer = ({ game, phase }: Props) => {
   const { profile } = usePreferences()
   if (phase === 'ended') return null
   const menu = hud.buying && (
-    <BuyMenu money={hud.money} economy={hud.economy} loadout={hud.loadout} armor={hud.armor} helmet={hud.helmet} onBuy={(item) => game.buy(item)} onClose={() => game.closeBuying()} />
+    <BuyMenu money={hud.money} economy={hud.economy} defusable={hud.canDefuse} loadout={hud.loadout} armor={hud.armor} helmet={hud.helmet} onBuy={(item) => game.buy(item)} onClose={() => game.closeBuying()} />
   )
   if (profile === 'touch') return <>{menu || <TouchControls state={game.touch} />}</>
   if (hud.buying) return menu

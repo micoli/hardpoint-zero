@@ -13,3 +13,7 @@ export const Guest: Story = {}
 export const Host: Story = { args: { controls: CONTROLS } }
 
 export const Draw: Story = { args: { winner: null } }
+
+export const TeamWin: Story = {
+  args: { winner: null, winnerTeam: 'syndicate', scores: { vanguard: 5, syndicate: 8 }, roster: ROSTER.map((entry, i) => ({ ...entry, team: i % 2 ? 'syndicate' : 'vanguard' })) },
+}

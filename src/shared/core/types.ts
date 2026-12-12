@@ -1,8 +1,10 @@
+import type { BombState } from './bomb'
 import type { PlayerSim } from './player'
 import type { Settings } from './settings'
 import type { Vec3 } from './vec'
 import type { GrenadeId, WeaponId } from './weapons'
 import type { Zone } from './hitboxes'
+import type { Team } from './teams'
 
 export type Phase = 'lobby' | 'playing' | 'ended'
 
@@ -14,6 +16,7 @@ export interface RosterEntry {
   kills: number
   deaths: number
   bot: boolean
+  team: Team | null
 }
 
 // What everyone sees of a player, interpolated by the others.
@@ -42,6 +45,12 @@ export interface SelfState {
   blind: number
   // Whether the buy menu works where the player stands.
   canBuy: boolean
+  team: Team | null
+  defuser: boolean
+  // Carrying the bomb.
+  carrying: boolean
+  // How far the use key has taken the plant or the defuse, from 0 to 1.
+  progress: number
 }
 
 export interface GrenadeView {
@@ -56,7 +65,18 @@ export interface SmokeView {
   age: number
 }
 
-export type Item = WeaponId | 'vest' | 'helmet'
+export type Item = WeaponId | 'vest' | 'helmet' | 'kit'
+
+export type RoundReason = 'exploded' | 'defused' | 'eliminated' | 'time' | 'rescued'
+
+export interface RoundView {
+  number: number
+  stage: 'live' | 'over'
+  winner: Team | null
+  reason: RoundReason | null
+}
+
+export type ObjectiveView = { kind: 'bomb'; state: BombState; pos: Vec3; carrier: string | null; site: string | null; fuse: number }
 
 export type GameEvent = { id: number } & (
   | { kind: 'shot'; by: string; weapon: WeaponId; from: Vec3; to: Vec3; normal: Vec3 | null; victim: string | null }
@@ -65,6 +85,8 @@ export type GameEvent = { id: number } & (
   | { kind: 'spawn'; player: string; yaw: number }
   | { kind: 'blast'; weapon: GrenadeId; pos: Vec3 }
   | { kind: 'throw'; by: string; weapon: GrenadeId }
+  | { kind: 'bomb'; action: 'plant' | 'defuse' | 'explode' | 'drop' | 'pickup'; by: string | null; pos: Vec3 }
+  | { kind: 'round'; number: number; winner: Team; reason: RoundReason }
 )
 
 export type GameEventKind = GameEvent['kind']
@@ -80,6 +102,10 @@ export interface Snapshot {
   // Seconds left in the match, or 0 outside one.
   clock: number
   winner: string | null
+  winnerTeam: Team | null
+  scores: Record<Team, number>
+  round: RoundView | null
+  objective: ObjectiveView | null
   roster: RosterEntry[]
   players: PlayerView[]
   self: SelfState | null

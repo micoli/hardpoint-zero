@@ -18,3 +18,5 @@ export const Poor: Story = { args: { money: 300 } }
 export const Equipped: Story = { args: { loadout: ['rifle', 'pistol', 'knife', 'frag', null, 'smoke'], armor: 100, helmet: true } }
 
 export const Free: Story = { args: { economy: false, money: 0 } }
+
+export const Defender: Story = { args: { defusable: true } }

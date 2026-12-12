@@ -1,13 +1,14 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import type { GrenadeView, PlayerView, SmokeView } from '../shared/core/types'
+import type { GrenadeView, ObjectiveView, PlayerView, SmokeView } from '../shared/core/types'
 import type { Vec3 } from '../shared/core/vec'
 import { WEAPON_IDS, type WeaponId } from '../shared/core/weapons'
 import type { GameMap } from '../shared/map/map'
 import { Avatar } from './avatar'
 import { Effects } from './effects'
 import { MapView } from './mapView'
+import { Objectives } from './objectives'
 import { Projectiles } from './projectiles'
 import { loadModel } from './models'
 import type { Quality } from './preferences'
@@ -26,22 +27,26 @@ export interface Frame {
   viewModel: ViewModelState | null
   grenades: GrenadeView[]
   smokes: SmokeView[]
+  objective: ObjectiveView | null
+  time: number
 }
 
 interface Assets {
   character: GLTF
   weapons: Record<WeaponId, GLTF>
   firstPerson: Record<WeaponId, GLTF>
+  bomb: GLTF
 }
 
 const loadAssets = async (): Promise<Assets> => {
-  const [character, ...models] = await Promise.all([
+  const [character, bomb, ...models] = await Promise.all([
     loadModel('characters/soldier'),
+    loadModel('objectives/bomb'),
     ...WEAPON_IDS.map((id) => loadModel(`weapons/${id}`)),
     ...WEAPON_IDS.map((id) => loadModel(`weapons/fp-${id}`)),
   ])
   const byWeapon = (offset: number) => Object.fromEntries(WEAPON_IDS.map((id, i) => [id, models[offset + i]!])) as Record<WeaponId, GLTF>
-  return { character, weapons: byWeapon(0), firstPerson: byWeapon(WEAPON_IDS.length) }
+  return { character, bomb, weapons: byWeapon(0), firstPerson: byWeapon(WEAPON_IDS.length) }
 }
 
 export class GameRenderer {
@@ -59,6 +64,7 @@ export class GameRenderer {
   private assets: Assets | null = null
   private viewModel: ViewModel | null = null
   private projectiles: Projectiles | null = null
+  private objectives: Objectives | null = null
   private selfColor = '#ffffff'
   private disposed = false
 
@@ -95,6 +101,9 @@ export class GameRenderer {
       this.assets = assets
       this.projectiles = new Projectiles(assets.weapons)
       this.scene.add(this.projectiles.group)
+      this.objectives = new Objectives(assets.bomb)
+      if (this.mapView) this.objectives.setMap(this.mapView.map)
+      this.scene.add(this.objectives.group)
       this.viewModel = new ViewModel(assets.firstPerson, this.selfColor)
       this.viewModel.scene.environment = this.environment
       this.viewModel.scene.environmentIntensity = 0.6
@@ -110,6 +119,7 @@ export class GameRenderer {
     if (this.mapView?.map === map) return
     this.mapView?.dispose()
     this.mapView = new MapView(map)
+    this.objectives?.setMap(map)
     this.scene.add(this.mapView.group)
     this.scene.background = new THREE.Color(map.sky)
     this.scene.fog = new THREE.Fog(map.sky, 45, 160)
@@ -158,6 +168,7 @@ export class GameRenderer {
     }
     this.syncAvatars(frame)
     this.projectiles?.update(frame.grenades, frame.smokes, frame.dt)
+    this.objectives?.update(frame.objective, frame.time)
     this.effects.update(frame.dt)
     this.camera.updateMatrixWorld()
     this.renderer.clear()
@@ -178,6 +189,7 @@ export class GameRenderer {
     this.mapView?.dispose()
     this.effects.dispose()
     this.projectiles?.dispose()
+    this.objectives?.dispose()
     this.environment.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()

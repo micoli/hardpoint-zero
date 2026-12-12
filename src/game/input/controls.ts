@@ -139,6 +139,7 @@ export class Controls {
     const scope = touch.scope || (modes.scope === 'toggle' ? this.toggled.scope : this.held.has('scope'))
     if (scope) buttons |= BUTTONS.scope
     if (down('reload') || touch.reload) buttons |= BUTTONS.reload
+    if (this.held.has('use') || touch.use) buttons |= BUTTONS.use
     touch.reload = false
     touch.taps = { fire: false, jump: false }
     const buy = this.tapped.has('buy') || touch.buy

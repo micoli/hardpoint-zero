@@ -11,6 +11,7 @@ export interface TouchState {
   switchWeapon: boolean
   scope: boolean
   buy: boolean
+  use: boolean
   scoreboard: boolean
   // Set on press and cleared when read, so a tap shorter than a frame still counts.
   taps: { fire: boolean; jump: boolean }
@@ -28,6 +29,7 @@ export const createTouchState = (): TouchState => ({
   switchWeapon: false,
   scope: false,
   buy: false,
+  use: false,
   scoreboard: false,
   taps: { fire: false, jump: false },
 })

@@ -66,6 +66,14 @@ _Avoid_: C4, explosive
 An area of the map where the bomb can be planted.
 _Avoid_: Target, objective
 
+**Round**:
+One attempt at an objective in a round-based mode, ending when a team wins it; the dead wait for the next one, and sides swap once as many rounds have been played as it takes to win the match.
+_Avoid_: Game, set
+
+**Defuse kit**:
+Gear that halves the time Syndicate takes to defuse the bomb.
+_Avoid_: Pliers
+
 **Hostage**:
 A captive guarded by Syndicate that follows the Vanguard player who leads it to a rescue zone; not a player.
 _Avoid_: NPC, prisoner

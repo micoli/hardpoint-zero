@@ -13,3 +13,5 @@ export const Host: Story = { args: { onChange: () => {} } }
 export const Guest: Story = {}
 
 export const WithBots: Story = { args: { settings: { ...SETTINGS, bots: 5, botDifficulty: 'hard' }, onChange: () => {} } }
+
+export const BombDefusal: Story = { args: { settings: { ...SETTINGS, mode: 'bomb' }, onChange: () => {} } }

@@ -1,3 +1,4 @@
+import type { Team } from '../core/teams'
 import type { Vec3 } from '../core/vec'
 import type { Box } from '../physics/box'
 import { PROPS, type PropModel } from './props'
@@ -7,7 +8,9 @@ export const MATERIALS = ['concrete', 'brick', 'metal', 'wood', 'sand', 'tile'] 
 
 export type Material = (typeof MATERIALS)[number]
 
-export type GameMode = 'deathmatch' | 'bomb' | 'hostage' | 'flag'
+export const MODES = ['deathmatch', 'bomb', 'hostage', 'flag'] as const
+
+export type GameMode = (typeof MODES)[number]
 
 export interface Block extends Box {
   material: Material
@@ -23,6 +26,14 @@ export interface PropSpot {
 export interface SpawnSpot {
   at: Vec3
   yaw: number
+  // Absent for the free-for-all spots of deathmatch.
+  team?: Team
+}
+
+export interface Site {
+  id: string
+  at: Vec3
+  radius: number
 }
 
 export interface GameMap {
@@ -34,6 +45,9 @@ export interface GameMap {
   blocks: Block[]
   props: PropSpot[]
   spawns: SpawnSpot[]
+  sites?: Site[]
+  hostages?: Vec3[]
+  flags?: Partial<Record<Team, Vec3>>
 }
 
 export const MAPS: Record<string, GameMap> = Object.fromEntries([saltworks as GameMap].map((map) => [map.id, map]))

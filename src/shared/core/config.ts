@@ -19,3 +19,9 @@ export const ARMOR_ABSORPTION = 0.5
 // Buying stays open this long after a spawn, within this distance of it.
 export const BUY_SECONDS = 20
 export const BUY_RADIUS = 8
+export const DEFUSER_PRICE = 400
+export const ROUND_SECONDS = 115
+// Pause between a round's end and the next round.
+export const ROUND_PAUSE_SECONDS = 5
+export const WIN_BONUS = 3250
+export const LOSS_BONUS = 1400
