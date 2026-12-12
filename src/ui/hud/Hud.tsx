@@ -13,6 +13,9 @@ import { DeathNotice } from './DeathNotice'
 import { HitMarker } from './HitMarker'
 import { KillFeed } from './KillFeed'
 import { MatchClock } from './MatchClock'
+import type { MatchInfo } from './matchInfo'
+import { ObjectiveBanner } from './ObjectiveBanner'
+import { RoundResult } from './RoundResult'
 import { Scoreboard } from './Scoreboard'
 import { Stats } from './Stats'
 import { useHud } from './useHud'
@@ -22,18 +25,20 @@ interface Props {
   store: HudStore
   phase: Phase
   clock: number
-  killLimit: number
+  match: MatchInfo
   roster: RosterEntry[]
   selfId: string
 }
 
-export const Hud = ({ store, phase, clock, killLimit, roster, selfId }: Props) => {
+export const Hud = ({ store, phase, clock, match, roster, selfId }: Props) => {
   const hud = useHud(store)
   const { showStats } = usePreferences()
 
   return (
     <div className="hud">
-      <MatchClock phase={phase} clock={clock} roster={roster} selfId={selfId} killLimit={killLimit} />
+      <MatchClock phase={phase} clock={clock} roster={roster} selfId={selfId} match={match} />
+      <ObjectiveBanner objective={match.objective} carrying={hud.carrying} hint={hud.hint} progress={hud.progress} />
+      <RoundResult round={match.round} />
       <FlashOverlay seconds={hud.blind} />
       <KillFeed entries={hud.killFeed} roster={roster} selfId={selfId} />
       <DamageIndicators marks={hud.damage} />
@@ -52,9 +57,9 @@ export const Hud = ({ store, phase, clock, killLimit, roster, selfId }: Props) =
           </div>
         </>
       ) : (
-        phase !== 'ended' && <DeathNotice killedBy={hud.killedBy} respawnIn={hud.respawnIn} roster={roster} selfId={selfId} />
+        phase !== 'ended' && <DeathNotice killedBy={hud.killedBy} respawnIn={hud.respawnIn} roster={roster} selfId={selfId} waitsForRound={hud.roundBased} />
       )}
-      {hud.scoreboard && phase !== 'ended' && <Scoreboard roster={roster} selfId={selfId} />}
+      {hud.scoreboard && phase !== 'ended' && <Scoreboard roster={roster} selfId={selfId} scores={match.mode === 'deathmatch' ? undefined : match.scores} />}
       {showStats && <Stats fps={hud.fps} ping={hud.ping} />}
     </div>
   )

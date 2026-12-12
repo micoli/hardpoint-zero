@@ -1,3 +1,4 @@
+import type { Team } from '../shared/core/teams'
 import type { Loadout, WeaponId } from '../shared/core/weapons'
 
 export interface KillEntry {
@@ -34,6 +35,16 @@ export interface HudState {
   canBuy: boolean
   buying: boolean
   economy: boolean
+  team: Team | null
+  // In a round-based mode the dead wait for the next round.
+  roundBased: boolean
+  carrying: boolean
+  defuser: boolean
+  // What holding the use key would do here, and how far it has got.
+  hint: 'plant' | 'defuse' | null
+  // A defuse kit can be bought.
+  canDefuse: boolean
+  progress: number
   loadout: Loadout
   slot: number
   // Crosshair gap, in pixels.
@@ -66,6 +77,13 @@ export const INITIAL_HUD: HudState = {
   canBuy: false,
   buying: false,
   economy: false,
+  team: null,
+  roundBased: false,
+  carrying: false,
+  defuser: false,
+  hint: null,
+  canDefuse: false,
+  progress: 0,
   loadout: [null, null, null, null, null, null],
   slot: 0,
   spread: 6,

@@ -17,9 +17,11 @@ export const LobbyMatchTab = ({ settings, onChange }: Props) => {
     <>
       {!onChange && <p className="setting-note">{t.settingsHostOnly}</p>}
       <SettingChoice label={t.map} value={settings.map} choices={Object.keys(MAPS)} format={(id) => MAPS[id]?.name ?? id} onChange={change('map')} />
-      <SettingChoice label={t.mode} value="deathmatch" choices={['deathmatch'] as const} format={(mode) => t.modes[mode]} />
-      <SettingChoice label={t.killLimit} value={settings.killLimit} choices={SETTING_CHOICES.killLimit} onChange={change('killLimit')} />
-      <SettingChoice label={t.minutes} value={settings.minutes} choices={SETTING_CHOICES.minutes} onChange={change('minutes')} />
+      <SettingChoice label={t.mode} value={settings.mode} choices={MAPS[settings.map]?.modes ?? ['deathmatch']} format={(mode) => t.modes[mode]} onChange={change('mode')} />
+      {settings.mode === 'deathmatch' && <SettingChoice label={t.killLimit} value={settings.killLimit} choices={SETTING_CHOICES.killLimit} onChange={change('killLimit')} />}
+      {(settings.mode === 'deathmatch' || settings.mode === 'flag') && <SettingChoice label={t.minutes} value={settings.minutes} choices={SETTING_CHOICES.minutes} onChange={change('minutes')} />}
+      {(settings.mode === 'bomb' || settings.mode === 'hostage') && <SettingChoice label={t.rounds} value={settings.rounds} choices={SETTING_CHOICES.rounds} onChange={change('rounds')} />}
+      {settings.mode !== 'deathmatch' && <SettingToggle label={t.friendlyFire} checked={settings.friendlyFire} onChange={change('friendlyFire')} />}
       <SettingChoice label={t.bots} value={settings.bots} choices={SETTING_CHOICES.bots} onChange={change('bots')} />
       {settings.bots > 0 && (
         <SettingChoice

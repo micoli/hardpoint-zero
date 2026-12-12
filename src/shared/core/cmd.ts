@@ -1,4 +1,4 @@
-export const BUTTONS = { jump: 1, crouch: 2, walk: 4, fire: 8, reload: 16, scope: 32 } as const
+export const BUTTONS = { jump: 1, crouch: 2, walk: 4, fire: 8, reload: 16, scope: 32, use: 64 } as const
 
 export type Button = keyof typeof BUTTONS
 

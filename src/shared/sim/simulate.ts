@@ -1,5 +1,9 @@
 import type { BotDifficulty } from '../core/settings'
 import { STEP_SECONDS } from '../core/movement'
+import { ROUND_PAUSE_SECONDS, ROUND_SECONDS } from '../core/config'
+import { FUSE_SECONDS } from '../core/bomb'
+import type { GameMode } from '../map/map'
+import type { Team } from '../core/teams'
 import type { GameEvent } from '../core/types'
 import type { Vec3 } from '../core/vec'
 import { World } from '../core/world'
@@ -11,6 +15,10 @@ export interface MatchSetup {
   minutes: number
   killLimit: number
   economy: boolean
+  mode?: GameMode
+  map?: string
+  // Rounds a team has to win, in a round-based mode.
+  rounds?: number
 }
 
 export interface MatchRecord {
@@ -24,6 +32,10 @@ export interface MatchRecord {
   // Longest time a bot stayed alive within a metre of the same spot, and whose it was.
   longestIdle: { bot: string; seconds: number; at: Vec3 }
   scores: { name: string; kills: number; deaths: number }[]
+  // Round-based modes.
+  rounds: number
+  winnerTeam: Team | null
+  objectives: { plants: number; defuses: number; explosions: number; rescues: number; captures: number }
 }
 
 const IDLE_RADIUS = 1
@@ -38,7 +50,7 @@ interface Anchor {
 // A whole deathmatch between bots only, played on the host's simulation.
 export const simulate = (setup: MatchSetup): MatchRecord => {
   const world = new World(setup.seed)
-  world.configure({ bots: setup.bots, botDifficulty: setup.difficulty, minutes: setup.minutes, killLimit: setup.killLimit, economy: setup.economy })
+  world.configure({ bots: setup.bots, botDifficulty: setup.difficulty, minutes: setup.minutes, killLimit: setup.killLimit, economy: setup.economy, mode: setup.mode ?? 'deathmatch', map: setup.map ?? world.settings.map, rounds: setup.rounds ?? 8 })
   world.start()
   const anchors = new Map<string, Anchor>()
   const record: MatchRecord = {
@@ -50,9 +62,13 @@ export const simulate = (setup: MatchSetup): MatchRecord => {
     accidents: 0,
     longestIdle: { bot: '', seconds: 0, at: [0, 0, 0] },
     scores: [],
+    rounds: 0,
+    winnerTeam: null,
+    objectives: { plants: 0, defuses: 0, explosions: 0, rescues: 0, captures: 0 },
   }
   let seen = world.lastEvent
-  const limit = setup.minutes * 60 + GRACE_SECONDS
+  const rounds = world.roundBased ? 2 * world.settings.rounds - 1 : 0
+  const limit = rounds > 0 ? rounds * (ROUND_SECONDS + FUSE_SECONDS + ROUND_PAUSE_SECONDS) + GRACE_SECONDS : setup.minutes * 60 + GRACE_SECONDS
   const start = world.time
 
   while (world.phase === 'playing' && world.time - start < limit) {
@@ -61,6 +77,10 @@ export const simulate = (setup: MatchSetup): MatchRecord => {
     seen = world.lastEvent
     events.forEach((event) => {
       if (event.kind === 'spawn') anchors.delete(event.player)
+      if (event.kind === 'round') record.rounds++
+      if (event.kind === 'bomb' && event.action === 'plant') record.objectives.plants++
+      if (event.kind === 'bomb' && event.action === 'defuse') record.objectives.defuses++
+      if (event.kind === 'bomb' && event.action === 'explode') record.objectives.explosions++
       if (event.kind !== 'kill' || world.phase === 'lobby') return
       anchors.delete(event.victim)
       if (event.killer && event.killer !== event.victim) record.kills++
@@ -80,6 +100,7 @@ export const simulate = (setup: MatchSetup): MatchRecord => {
   }
 
   record.ended = world.phase === 'ended'
+  record.winnerTeam = world.winnerTeam
   record.seconds = world.time - start
   record.winner = world.roster().find((player) => player.id === world.winner)?.name ?? null
   record.scores = world.roster().map(({ name, kills, deaths }) => ({ name, kills, deaths }))

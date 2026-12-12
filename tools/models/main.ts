@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { writeGlb, type Model } from './glb.ts'
 import { palette, TEAM } from './kit.ts'
 import { character } from './models/character.ts'
+import { bomb } from './models/objectives.ts'
 import { barrel, crate, crateSmall, lamp, pallet, sandbags } from './models/props.ts'
 import { DESIGNS } from './models/guns.ts'
 import { firstPerson, worldWeapon } from './models/weapons.ts'
@@ -21,6 +22,7 @@ const GROUPS: { dir: string; models: Record<string, () => Model> }[] = [
     dir: 'weapons',
     models: Object.fromEntries(Object.keys(DESIGNS).flatMap((id) => [[id, () => worldWeapon(id)], [`fp-${id}`, () => firstPerson(id)]])),
   },
+  { dir: 'objectives', models: { bomb: plain(bomb) } },
   { dir: 'characters', models: { soldier: character } },
 ]
 const names = process.argv.slice(2)

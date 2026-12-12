@@ -6,6 +6,7 @@ import type { GameEvent, Item, PlayerView, Snapshot } from '../shared/core/types
 import { direction, distance, type Vec3 } from '../shared/core/vec'
 import { ownedSlots, spreadOf, WEAPONS, weaponOf, type Shot } from '../shared/core/weapons'
 import { seedOf } from '../shared/core/world'
+import { USE_RANGE } from '../shared/core/bomb'
 import { mapOf, solidsOf, type GameMap } from '../shared/map/map'
 import { HostClock } from '../net/hostClock'
 import { Interpolator } from '../net/interpolation'
@@ -71,6 +72,7 @@ export class ClientGame {
   private latched = 0
   private pendingSlot = -1
   private ended = false
+  private beepIn = 0
 
   constructor(
     container: HTMLElement,
@@ -144,6 +146,12 @@ export class ClientGame {
       blind: self?.blind ?? 0,
       canBuy: self?.canBuy ?? false,
       economy: snapshot.settings.economy,
+      team: self?.team ?? null,
+      roundBased: snapshot.round !== null,
+      carrying: self?.carrying ?? false,
+      defuser: self?.defuser ?? false,
+      canDefuse: snapshot.settings.mode === 'bomb' && self?.team === 'syndicate' && !self.defuser,
+      progress: self?.progress ?? 0,
       ...(self?.canBuy ? {} : { buying: false }),
     })
   }
@@ -174,6 +182,18 @@ export class ClientGame {
     if (event.kind === 'blast') {
       this.renderer.effects.blast(event.weapon, new THREE.Vector3(...event.pos))
       sound.blast(event.weapon, event.pos, listener)
+      return
+    }
+    if (event.kind === 'bomb') {
+      if (event.action === 'plant' || event.action === 'defuse') sound.objectiveCue(event.pos, listener)
+      if (event.action === 'explode') {
+        this.renderer.effects.blast('frag', new THREE.Vector3(...event.pos))
+        sound.bombBang(event.pos, listener)
+      }
+      return
+    }
+    if (event.kind === 'round') {
+      sound.roundChime(event.winner === this.snapshot?.self?.team)
       return
     }
     if (event.kind === 'hit') {
@@ -369,7 +389,10 @@ export class ClientGame {
       viewModel,
       grenades: this.snapshot?.grenades ?? [],
       smokes: this.snapshot?.smokes ?? [],
+      objective: this.snapshot?.objective ?? null,
+      time: now,
     })
+    this.objectiveCues(sim?.body.pos ?? null, eye, dt)
     this.killFeed = this.killFeed.filter((entry) => now - entry.at < KILL_FEED_SECONDS)
     this.damage = this.damage.filter((mark) => now - mark.at < DAMAGE_MARK_SECONDS)
     this.hud.set({
@@ -377,6 +400,24 @@ export class ClientGame {
       damage: this.damage.length === this.hud.get().damage.length ? this.hud.get().damage : this.damage,
       scoreboard: input.scoreboard || this.ended,
     })
+  }
+
+  // The planted bomb beeps faster as it nears the explosion; the hint says what the use key would do where the player stands.
+  private objectiveCues(pos: Vec3 | null, listener: Vec3, dt: number): void {
+    const objective = this.snapshot?.objective
+    const self = this.snapshot?.self
+    if (objective?.kind !== 'bomb') return void this.hud.set({ hint: null })
+    if (objective.state === 'planted') {
+      this.beepIn -= dt
+      if (this.beepIn <= 0) {
+        this.beepIn = Math.max(0.12, 1 - (1 - objective.fuse / 40) * 0.9)
+        sound.bombBeep(objective.pos, listener)
+      }
+    }
+    const site = pos ? this.map?.sites?.find(({ at, radius }) => Math.hypot(at[0] - pos[0], at[2] - pos[2]) <= radius) : undefined
+    const plant = self?.carrying === true && site !== undefined
+    const defuse = objective.state === 'planted' && self?.team === 'syndicate' && pos !== null && distance(pos, objective.pos) <= USE_RANGE
+    this.hud.set({ hint: plant ? 'plant' : defuse ? 'defuse' : null })
   }
 
   // Running is heard; walking and crouching are silent.

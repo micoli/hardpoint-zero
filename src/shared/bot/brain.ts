@@ -17,6 +17,13 @@ export interface Contact {
   crouched: boolean
 }
 
+// Somewhere to be, besides fighting: stay within the radius, and hold the use key there if asked.
+export interface Mission {
+  goal: Vec3
+  radius: number
+  hold: boolean
+}
+
 export interface BotSenses {
   map: GameMap
   sim: PlayerSim
@@ -27,6 +34,7 @@ export interface BotSenses {
   smokes: Pick<Smoke, 'pos'>[]
   // Flashed: sees nothing for now.
   blind: boolean
+  mission: Mission | null
 }
 
 interface Skill {
@@ -224,6 +232,7 @@ export class Brain {
     } else {
       this.fired = false
       move = this.roam(senses, eye, dt)
+      if (senses.mission?.hold && this.within(senses.mission, sim.body.pos)) buttons |= BUTTONS.use
     }
 
     if (this.unstick(sim.body.pos, move, dt)) buttons |= BUTTONS.jump
@@ -288,15 +297,25 @@ export class Brain {
     return [this.strafe, forward]
   }
 
+  private within({ goal, radius }: Mission, pos: Vec3): boolean {
+    return Math.hypot(goal[0] - pos[0], goal[2] - pos[2]) <= radius
+  }
+
   private roam(senses: BotSenses, eye: Vec3, dt: number): [number, number] {
     const grid = navGridOf(senses.map)
     const pos = senses.sim.body.pos
+    const mission = senses.mission
     this.repathIn = Math.max(0, this.repathIn - dt)
     const chase = this.lastSeen?.pos ?? null
+    if (mission && !chase && this.within(mission, pos)) {
+      this.path = []
+      return [0, 0]
+    }
     if (chase && (!this.goal || distance(this.goal, chase) > 2) && this.repathIn === 0) this.route(grid, pos, chase)
+    else if (mission && !chase && (!this.goal || distance(this.goal, mission.goal) > 1.5) && this.repathIn === 0) this.route(grid, pos, mission.goal)
     if (!this.path.length && this.repathIn === 0) {
       const destinations = coreOf(grid)
-      this.route(grid, pos, destinations[Math.floor(this.random() * destinations.length)]!.pos)
+      this.route(grid, pos, mission?.goal ?? destinations[Math.floor(this.random() * destinations.length)]!.pos)
     }
 
     while (this.waypoint < this.path.length && Math.hypot(this.path[this.waypoint]![0] - pos[0], this.path[this.waypoint]![2] - pos[2]) < ARRIVED) this.waypoint++
