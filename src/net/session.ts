@@ -9,6 +9,7 @@ export type SessionState = LibSessionState<GameProtocol['snapshot']>
 export interface HostControls {
   start: () => void
   backToLobby: () => void
+  resume: () => void
   configure: (changes: Partial<Settings>) => void
 }
 

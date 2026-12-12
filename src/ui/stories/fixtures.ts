@@ -12,7 +12,7 @@ export const ROSTER: RosterEntry[] = [
 
 export const SETTINGS = DEFAULT_SETTINGS
 
-export const CONTROLS: HostControls = { start: () => {}, backToLobby: () => {}, configure: () => {} }
+export const CONTROLS: HostControls = { start: () => {}, backToLobby: () => {}, resume: () => {}, configure: () => {} }
 
 export const hudStore = (changes: Partial<HudState> = {}) => {
   const store = new HudStore()

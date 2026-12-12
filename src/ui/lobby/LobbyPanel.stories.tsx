@@ -14,4 +14,8 @@ export const Guest: Story = { args: { selfId: 'b' } }
 
 export const Match: Story = { args: { controls: CONTROLS, initialTab: 'match' } }
 
+export const Paused: Story = { args: { controls: CONTROLS, onResume: () => {} } }
+
+export const PausedGuest: Story = { args: { selfId: 'b', onResume: () => {} } }
+
 export const Settings: Story = { args: { initialTab: 'settings' } }

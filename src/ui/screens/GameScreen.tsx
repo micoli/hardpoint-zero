@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ClientGame } from '../../game/clientGame'
 import type { Session, SessionState } from '../../net/session'
 import type { Settings } from '../../shared/core/settings'
@@ -17,6 +17,7 @@ interface Meta {
   selfId: string
   host: string
   phase: Phase
+  resumes: number
   settings: Settings
   clock: number
   winner: string | null
@@ -27,7 +28,7 @@ interface Meta {
   roster: RosterEntry[]
 }
 
-const metaOf = ({ selfId, host, phase, settings, clock, winner, winnerTeam, scores, round, objective, roster }: Snapshot): Meta => ({ selfId, host, phase, settings, clock, winner, winnerTeam, scores, round, objective, roster })
+const metaOf = ({ selfId, host, phase, resumes, settings, clock, winner, winnerTeam, scores, round, objective, roster }: Snapshot): Meta => ({ selfId, host, phase, resumes, settings, clock, winner, winnerTeam, scores, round, objective, roster })
 
 const matchOf = ({ settings, scores, round, objective }: Meta): MatchInfo => ({ mode: settings.mode, killLimit: settings.killLimit, scores, round, objective })
 
@@ -45,6 +46,7 @@ export const GameScreen = ({ session, code, rejoin, active, shareable, onQuit, o
   const viewport = useRef<HTMLDivElement>(null)
   const [game, setGame] = useState<ClientGame | null>(null)
   const [meta, setMeta] = useState<Meta | null>(null)
+  const [pausing, setPausing] = useState<number | null>(null)
   const [error, setError] = useState<SessionState['error']>(null)
 
   useEffect(() => {
@@ -75,6 +77,28 @@ export const GameScreen = ({ session, code, rejoin, active, shareable, onQuit, o
     if (seated && saved) session.act({ kind: 'skin', skin: saved })
   }, [seated, session])
 
+  const phase = meta?.phase
+  const resumes = meta?.resumes ?? 0
+  const paused = pausing !== null && phase === 'playing'
+  const pause = useCallback(() => setPausing(resumes), [resumes])
+  const unpause = useCallback(() => setPausing(null), [])
+  const resume = () => {
+    session.controls?.resume()
+    game?.lock()
+  }
+
+  // The host resuming closes the pause menus of everyone else.
+  useEffect(() => {
+    if (phase !== 'playing' || (pausing !== null && resumes !== pausing)) setPausing(null)
+  }, [phase, resumes, pausing])
+
+  useEffect(() => {
+    if (!paused) return
+    const onKey = (event: KeyboardEvent) => event.code === 'Escape' && game?.lock()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [paused, game])
+
   const self = meta?.roster.find((player) => player.id === meta.selfId)
   const rename = (name: string) => {
     savePlayerName(name)
@@ -92,7 +116,8 @@ export const GameScreen = ({ session, code, rejoin, active, shareable, onQuit, o
       {game && meta && (
         <>
           <Hud store={game.hud} phase={meta.phase} clock={meta.clock} match={matchOf(meta)} roster={meta.roster} selfId={meta.selfId} />
-          <PlayLayer game={game} phase={meta.phase} />
+          <PlayLayer game={game} phase={meta.phase} paused={paused} onPause={pause} onResume={unpause} />
+          {paused && <LobbyPanel roster={meta.roster} selfId={meta.selfId} host={meta.host} settings={meta.settings} controls={session.controls} onResume={resume} />}
           {meta.phase === 'lobby' && <LobbyPanel roster={meta.roster} selfId={meta.selfId} host={meta.host} settings={meta.settings} controls={session.controls} onSkin={pickSkin} />}
           {meta.phase === 'ended' && <EndScreen roster={meta.roster} selfId={meta.selfId} winner={meta.winner} winnerTeam={meta.winnerTeam} scores={meta.settings.mode === 'deathmatch' ? undefined : meta.scores} controls={session.controls} />}
         </>
