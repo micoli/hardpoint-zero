@@ -26,6 +26,7 @@
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
+    "@micoli/glb-viewer": "github:micoli/glb-viewer#v0.1.1",
     "@storybook/react-vite": "^11.0.5",
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
